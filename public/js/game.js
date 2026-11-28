@@ -57,7 +57,7 @@
       clientId: myClientId,
       playerId: myPlayerId,
       playerToken: myPlayerToken,
-      status: 'playing',
+      status: sessionData.status || (currentRoom ? currentRoom.status : 'waiting'),
       savedAt: Date.now()
     };
     try {
@@ -122,28 +122,31 @@
     });
 
     const saved = getActiveSession();
-    if (saved && saved.roomId && saved.status === 'playing') {
+    if (saved && saved.roomId) {
       try {
-        isAttemptingRecovery = true;
-        const sModal = document.getElementById('setupModal');
-        if (sModal) {
-          sModal.classList.add('hidden');
-          sModal.style.display = 'none';
-        }
-        const lModal = document.getElementById('lobbyModal');
-        if (lModal) {
-          lModal.classList.add('hidden');
-          lModal.style.display = 'none';
+        if (saved.status === 'playing') {
+          isAttemptingRecovery = true;
+          const sModal = document.getElementById('setupModal');
+          if (sModal) {
+            sModal.classList.add('hidden');
+            sModal.style.display = 'none';
+          }
+          const lModal = document.getElementById('lobbyModal');
+          if (lModal) {
+            lModal.classList.add('hidden');
+            lModal.style.display = 'none';
+          }
         }
         socket.emit('join_room', {
           ...saved,
           clientId: myClientId,
           playerId: myPlayerId,
-          playerToken: myPlayerToken
+          playerToken: myPlayerToken,
+          forceReset: false
         });
       } catch (e) { }
     }
-    socket.emit('request_room_refresh');
+    socket.emit('request_room_refresh', { roomId: (saved && saved.roomId) || (currentRoom && currentRoom.id) });
   }
 
   socket.on('connect', () => {
@@ -445,9 +448,35 @@
   // Comprobar parámetros URL para unirse directo (?room=XXXX)
   const urlParams = new URLSearchParams(window.location.search);
   const roomParam = urlParams.get('room');
+  const inviteParam = urlParams.get('invite');
   const inputRoom = document.getElementById('inputRoomId');
   if (roomParam) {
-    if (inputRoom) inputRoom.value = roomParam.toUpperCase();
+    const formatted = roomParam.toUpperCase().trim();
+    if (inputRoom) inputRoom.value = formatted;
+
+    // Si viene por enlace de invitación directo (por WhatsApp o push):
+    // Conectarse de inmediato a la mesa de espera
+    if (inviteParam) {
+      setTimeout(() => {
+        const pName = document.getElementById('inputPlayerName')?.value?.trim() || localStorage.getItem('domino_player_name') || 'Jugador';
+        const pAv = (typeof selectedAvatar !== 'undefined' && selectedAvatar) ? selectedAvatar : (localStorage.getItem('domino_selected_avatar') || 'avatar_1');
+        saveActiveSession({ roomId: formatted, status: 'waiting', playerName: pName, avatar: pAv });
+        if (setupModal) {
+          setupModal.classList.add('hidden');
+          setupModal.style.display = 'none';
+        }
+        socket.emit('join_room', {
+          roomId: formatted,
+          playerName: pName,
+          avatar: pAv,
+          clientId: myClientId,
+          playerId: myPlayerId,
+          playerToken: myPlayerToken,
+          forceReset: false
+        });
+        showToast(`🤝 Entrando a ${formatted}...`);
+      }, 400);
+    }
   } else if (inputRoom && (!inputRoom.value || inputRoom.value === 'MESA-1')) {
     const rand = Math.floor(Math.random() * 900) + 100;
     inputRoom.value = `MESA-${rand}`;
@@ -777,10 +806,12 @@
       sessionRecoveryTimeout = null;
     }
 
-    if (room && room.id && room.status === 'playing') {
-      saveActiveSession({ roomId: room.id, status: 'playing' });
-    } else {
-      clearActiveSession();
+    if (room && room.id) {
+      if (room.status === 'session_finished') {
+        clearActiveSession();
+      } else {
+        saveActiveSession({ roomId: room.id, status: room.status });
+      }
     }
 
     const banner = document.getElementById('reconnectBanner');
@@ -3758,10 +3789,12 @@
         if (inputRoom) inputRoom.value = targetRoom;
 
         const nameInput = document.getElementById('inputPlayerName')?.value?.trim() || localStorage.getItem('domino_player_name') || 'Jugador';
+        const av = (typeof selectedAvatar !== 'undefined' && selectedAvatar) ? selectedAvatar : (localStorage.getItem('domino_selected_avatar') || 'avatar_1');
+        saveActiveSession({ roomId: targetRoom, status: 'waiting', playerName: nameInput, avatar: av });
         socket.emit('join_room', {
           roomId: targetRoom,
           playerName: nameInput,
-          avatar: selectedAvatar,
+          avatar: av,
           clientId: myClientId,
           playerId: myPlayerId,
           playerToken: myPlayerToken,
@@ -3864,26 +3897,30 @@
     });
   }
 
-  // Invitar a un amigo a jugar
+  // Invitar a un amigo individual a jugar
   function inviteFriendToPlay(friendId, friendName) {
     let targetRoom = 'MESA-1';
-    if (currentRoom && currentRoom.id) {
+    const nameInput = document.getElementById('inputPlayerName')?.value?.trim() || localStorage.getItem('domino_player_name') || 'Jugador';
+    const av = (typeof selectedAvatar !== 'undefined' && selectedAvatar) ? selectedAvatar : (localStorage.getItem('domino_selected_avatar') || 'avatar_1');
+
+    if (currentRoom && currentRoom.id && currentRoom.status === 'waiting') {
       targetRoom = currentRoom.id;
     } else {
-      const rand = Math.floor(Math.random() * 90) + 10;
+      const rand = Math.floor(Math.random() * 900) + 100;
       targetRoom = `MESA-${rand}`;
       const inputRoom = document.getElementById('inputRoomId');
       if (inputRoom) inputRoom.value = targetRoom;
 
-      const nameInput = document.getElementById('inputPlayerName')?.value?.trim() || 'Jugador';
+      saveActiveSession({ roomId: targetRoom, status: 'waiting', playerName: nameInput, avatar: av });
       socket.emit('join_room', {
         roomId: targetRoom,
         playerName: nameInput,
-        avatar: selectedAvatar,
+        avatar: av,
         clientId: myClientId,
         playerId: myPlayerId,
         playerToken: myPlayerToken,
-        forceReset: false
+        forceReset: true,
+        maxPlayers: 2
       });
     }
 
@@ -3892,6 +3929,19 @@
       toId: friendId,
       roomId: targetRoom
     });
+
+    if (friendsModal) {
+      friendsModal.classList.add('hidden');
+      friendsModal.style.display = 'none';
+    }
+    if (setupModal) {
+      setupModal.classList.add('hidden');
+      setupModal.style.display = 'none';
+    }
+    if (lobbyModal) {
+      lobbyModal.classList.remove('hidden');
+      lobbyModal.style.display = 'flex';
+    }
 
     showToast(`🚀 Invitando a ${friendName} a la mesa ${targetRoom}...`);
   }
@@ -3956,19 +4006,34 @@
         action: 'accept'
       });
 
-      gameInviteModal.classList.add('hidden');
-      gameInviteModal.style.display = 'none';
+      if (gameInviteModal) {
+        gameInviteModal.classList.add('hidden');
+        gameInviteModal.style.display = 'none';
+      }
+      if (friendsModal) {
+        friendsModal.classList.add('hidden');
+        friendsModal.style.display = 'none';
+      }
+      if (setupModal) {
+        setupModal.classList.add('hidden');
+        setupModal.style.display = 'none';
+      }
 
-      const nameInput = document.getElementById('inputPlayerName')?.value?.trim() || 'Jugador';
+      const nameInput = document.getElementById('inputPlayerName')?.value?.trim() || localStorage.getItem('domino_player_name') || 'Jugador';
+      const av = (typeof selectedAvatar !== 'undefined' && selectedAvatar) ? selectedAvatar : (localStorage.getItem('domino_selected_avatar') || 'avatar_1');
+
+      saveActiveSession({ roomId: targetRoom, status: 'waiting', playerName: nameInput, avatar: av });
+
       socket.emit('join_room', {
         roomId: targetRoom,
         playerName: nameInput,
-        avatar: selectedAvatar,
+        avatar: av,
         clientId: myClientId,
         playerId: myPlayerId,
         playerToken: myPlayerToken,
         forceReset: false
       });
+      showToast(`🤝 Uniéndote a la mesa ${targetRoom}...`);
     });
   }
 

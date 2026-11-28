@@ -1059,8 +1059,60 @@ io.on('connection', (socket) => {
     let room = rooms.get(targetRoomId);
     if (!room) {
       room = createInitialRoom(targetRoomId, socket.id);
+      // Garantizar que el remitente que crea la invitación quede sentado como anfitrión en la mesa
+      room.players.push({
+        socketId: socket.id,
+        playerId: fromId,
+        clientId: socket.id,
+        id: socket.id,
+        name: sender.name || 'Jugador',
+        avatar: sender.avatar || 'avatar_1',
+        seat: 0,
+        isBot: false,
+        ready: false,
+        hand: [],
+        passesTotal: 0,
+        passesRound: 0,
+        wins: 0,
+        points: 0,
+        isDisconnected: false,
+        disconnectedAt: null,
+        lastSeen: Date.now()
+      });
+      room.hostId = socket.id;
       rooms.set(targetRoomId, room);
       storage.saveRoomsToDisk(rooms);
+    } else {
+      // Si la sala ya existía y está en espera, asegurar que el remitente esté sentado
+      const senderInRoom = room.players.find(p => (fromId && p.playerId === fromId) || (socket.id && p.socketId === socket.id));
+      if (!senderInRoom && room.status === 'waiting') {
+        const takenSeats = room.players.map(p => p.seat);
+        let freeSeat = 0;
+        for (let s = 0; s < 4; s++) {
+          if (!takenSeats.includes(s)) { freeSeat = s; break; }
+        }
+        room.players.push({
+          socketId: socket.id,
+          playerId: fromId,
+          clientId: socket.id,
+          id: socket.id,
+          name: sender.name || 'Jugador',
+          avatar: sender.avatar || 'avatar_1',
+          seat: freeSeat,
+          isBot: false,
+          ready: false,
+          hand: [],
+          passesTotal: 0,
+          passesRound: 0,
+          wins: 0,
+          points: 0,
+          isDisconnected: false,
+          disconnectedAt: null,
+          lastSeen: Date.now()
+        });
+        if (!room.hostId) room.hostId = socket.id;
+        storage.saveRoomsToDisk(rooms);
+      }
     }
 
     const result = storage.createGameInvitation(fromId, toId, targetRoomId);
@@ -1164,12 +1216,17 @@ io.on('connection', (socket) => {
 
     // 1. Verificar si hay un jugador existente con este playerId, clientId, socketId o nombre (Reconexión legítima)
     let matchPlayer = room.players.find(p =>
-      (p.playerId && p.playerId === effectivePlayerId) ||
-      (p.clientId && p.clientId === effectiveClientId) ||
-      p.socketId === socket.id ||
-      p.name.toLowerCase() === cleanName.toLowerCase() ||
-      p.name.toLowerCase() === `${cleanName.toLowerCase()} (auto)`
+      (p.playerId && effectivePlayerId && p.playerId === effectivePlayerId) ||
+      (p.clientId && effectiveClientId && p.clientId === effectiveClientId) ||
+      (p.socketId && socket.id && p.socketId === socket.id)
     );
+
+    // Solo si no hubo coincidencia por IDs y el apodo es personalizado (NO el genérico 'Jugador')
+    if (!matchPlayer && cleanName && cleanName.toLowerCase() !== 'jugador') {
+      matchPlayer = room.players.find(p =>
+        p.name && (p.name.toLowerCase() === cleanName.toLowerCase() || p.name.toLowerCase() === `${cleanName.toLowerCase()} (auto)`)
+      );
+    }
 
     if (matchPlayer) {
       // Si había un socket previo zombie diferente, desconectarlo
@@ -1266,8 +1323,13 @@ io.on('connection', (socket) => {
     if (room.status === 'waiting') {
       const liveHost = room.players.find(p => p.socketId === room.hostId && io.sockets.sockets.has(p.socketId));
       if (!liveHost) {
-        // Asignar el anfitrión al socket actual
-        room.hostId = socket.id;
+        // Asignar el anfitrión al primer humano conectado en la sala
+        const firstLiveHuman = room.players.find(p => !p.isBot && p.socketId && io.sockets.sockets.has(p.socketId));
+        if (firstLiveHuman) {
+          room.hostId = firstLiveHuman.socketId;
+        } else if (room.players.length > 0 && room.players[0].socketId) {
+          room.hostId = room.players[0].socketId;
+        }
       }
       room.players.forEach((p, idx) => p.seat = idx);
     }
@@ -1451,12 +1513,35 @@ io.on('connection', (socket) => {
     startRound(room);
   });
 
-  // Sincronizar mesa a petición del cliente (para recuperarse de bloqueos)
-  socket.on('request_room_refresh', () => {
-    if (!currentRoomId) return;
-    const room = rooms.get(currentRoomId);
+  // Sincronizar mesa a petición del cliente (para recuperarse de bloqueos o reconexiones)
+  socket.on('request_room_refresh', (data) => {
+    let rId = (data && data.roomId) || currentRoomId;
+    let room = rId ? rooms.get(rId) : null;
+    if (!room) {
+      for (const r of rooms.values()) {
+        if (r.players && r.players.some(p => p.socketId === socket.id || (data && data.playerId && p.playerId === data.playerId) || (data && data.clientId && p.clientId === data.clientId))) {
+          room = r;
+          rId = r.id;
+          break;
+        }
+      }
+    }
     if (!room) return;
+    currentRoomId = room.id;
+    socket.join(room.id);
+
+    const player = room.players.find(p => p.socketId === socket.id || (data && data.playerId && p.playerId === data.playerId) || (data && data.clientId && p.clientId === data.clientId));
+    if (player) {
+      if (player.socketId !== socket.id) {
+        player.socketId = socket.id;
+      }
+      player.isDisconnected = false;
+      player.disconnectedAt = null;
+      player.lastSeen = Date.now();
+    }
+
     socket.emit('room_update', getSafeRoomData(room, socket.id));
+    broadcastRoom(room);
   });
 
   // Jugar ficha

@@ -109,6 +109,12 @@ self.addEventListener('push', (event) => {
     tag: 'game-invitation'
   };
 
+  // Actualizar el número de badge en el icono de la aplicación en la pantalla del celular / escritorio
+  if ('setAppBadge' in self.navigator) {
+    const badgeNum = (data && typeof data.badge === 'number') ? data.badge : 1;
+    self.navigator.setAppBadge(badgeNum).catch(() => {});
+  }
+
   event.waitUntil(
     self.registration.showNotification(data.title, options)
   );
@@ -117,6 +123,11 @@ self.addEventListener('push', (event) => {
 // Al tocar la notificación: abrir el juego en la sala invitada
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
+
+  // Limpiar el badge numérico del icono de la app al entrar
+  if ('clearAppBadge' in self.navigator) {
+    self.navigator.clearAppBadge().catch(() => {});
+  }
   const targetUrl = (event.notification.data && event.notification.data.url)
     ? event.notification.data.url
     : '/';

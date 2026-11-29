@@ -3662,19 +3662,87 @@
     syncSessionWithServer();
   });
 
-  function updateFriendsBadges() {
-    const count = pendingRequests.length;
-    if (friendsPendingBadge) {
+  let originalFaviconUrl = null;
+
+  // Actualizar el número de notificación (insignia / badge) en el icono de la app (pantalla celular, barra de tareas y pestaña)
+  function updateAppIconBadge(count) {
+    // 1. App Badging API oficial (Estándar W3C para icono en pantalla de inicio de Android y barra de tareas de Windows/Mac)
+    if ('setAppBadge' in navigator) {
       if (count > 0) {
-        friendsPendingBadge.textContent = count;
+        navigator.setAppBadge(count).catch(() => {});
+      } else {
+        navigator.clearAppBadge().catch(() => {});
+      }
+    }
+
+    // 2. Indicador numérico en el título de la pestaña o ventana
+    if (count > 0) {
+      document.title = `(${count}) Dominó Clásico Bloqueo`;
+    } else {
+      document.title = 'Dominó Clásico Bloqueo';
+    }
+
+    // 3. Modificación visual del Favicon con globito rojo y número en vivo
+    try {
+      const favicon = document.querySelector("link[rel*='icon']");
+      if (!favicon) return;
+      if (!originalFaviconUrl) {
+        originalFaviconUrl = favicon.href;
+      }
+      if (count <= 0) {
+        favicon.href = originalFaviconUrl;
+        return;
+      }
+
+      const img = new Image();
+      img.crossOrigin = 'anonymous';
+      img.onload = () => {
+        try {
+          const canvas = document.createElement('canvas');
+          canvas.width = 64;
+          canvas.height = 64;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, 64, 64);
+
+          // Círculo rojo de notificación
+          ctx.beginPath();
+          ctx.arc(46, 18, 16, 0, 2 * Math.PI);
+          ctx.fillStyle = '#e11d48';
+          ctx.fill();
+          ctx.lineWidth = 3;
+          ctx.strokeStyle = '#ffffff';
+          ctx.stroke();
+
+          // Número blanco
+          ctx.fillStyle = '#ffffff';
+          ctx.font = 'bold 20px system-ui, -apple-system, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(count > 9 ? '9+' : String(count), 46, 19);
+
+          favicon.href = canvas.toDataURL('image/png');
+        } catch (e) {}
+      };
+      img.src = originalFaviconUrl;
+    } catch (e) {}
+  }
+
+  function updateFriendsBadges() {
+    const reqCount = Array.isArray(pendingRequests) ? pendingRequests.length : 0;
+    const invCount = Array.isArray(pendingInvitations) ? pendingInvitations.length : 0;
+    const totalCount = reqCount + invCount;
+
+    if (friendsPendingBadge) {
+      if (totalCount > 0) {
+        friendsPendingBadge.textContent = totalCount;
         friendsPendingBadge.classList.remove('hidden');
       } else {
         friendsPendingBadge.classList.add('hidden');
       }
     }
     if (requestsTabBadge) {
-      if (count > 0) {
-        requestsTabBadge.textContent = count;
+      if (reqCount > 0) {
+        requestsTabBadge.textContent = reqCount;
         requestsTabBadge.classList.remove('hidden');
       } else {
         requestsTabBadge.classList.add('hidden');
@@ -3683,6 +3751,9 @@
     if (myFriendsCount) {
       myFriendsCount.textContent = myFriends.length;
     }
+
+    // Actualizar el número en el icono de la aplicación (en el celular, barra y pestaña)
+    updateAppIconBadge(totalCount);
   }
 
   // Conjunto de amigos seleccionados para invitar en bloque (de 1 a 3 amigos)
@@ -4005,6 +4076,10 @@
   });
 
   socket.on('game_invitation_received', (data) => {
+    if (!pendingInvitations.some(inv => (inv.invitation?.id || inv.id) === (data.invitation?.id || data.id))) {
+      pendingInvitations.push(data);
+    }
+    updateFriendsBadges();
     showGameInviteModal(data);
   });
 
@@ -4056,6 +4131,9 @@
         action: 'accept'
       });
 
+      pendingInvitations = pendingInvitations.filter(inv => (inv.invitation?.id || inv.id) !== inviteId);
+      updateFriendsBadges();
+
       if (gameInviteModal) {
         gameInviteModal.classList.add('hidden');
         gameInviteModal.style.display = 'none';
@@ -4097,6 +4175,8 @@
           playerId: myPlayerId,
           action: 'reject'
         });
+        pendingInvitations = pendingInvitations.filter(inv => (inv.invitation?.id || inv.id) !== inviteId);
+        updateFriendsBadges();
       }
       gameInviteModal.classList.add('hidden');
       gameInviteModal.style.display = 'none';

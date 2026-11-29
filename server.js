@@ -1041,6 +1041,15 @@ io.on('connection', (socket) => {
           request: result.request,
           from: storage.getUser(fromId)
         });
+
+        // Enviar Web Push con el número de solicitudes en el icono de la app si no está activo
+        const pendingCount = (storage.getPendingRequests(toId)?.length || 0) + (storage.getPendingInvitations(toId)?.length || 0);
+        storage.sendPushNotification(toId, {
+          title: '👥 Solicitud de amistad',
+          body: `${fromName || 'Un jugador'} te ha enviado una solicitud de amistad en Dominó`,
+          badge: pendingCount,
+          data: { url: '/', tab: 'requests' }
+        });
       }
     }
   });
@@ -1155,10 +1164,12 @@ io.on('connection', (socket) => {
         });
       }
 
-      // Enviar Web Push si la pestaña está cerrada
+      // Enviar Web Push si la pestaña está cerrada (con número de insignia en el icono)
+      const pendingCount = (storage.getPendingRequests(toId)?.length || 0) + (storage.getPendingInvitations(toId)?.length || 0);
       storage.sendPushNotification(toId, {
         title: '🀫 ¡Invitación a jugar Dominó!',
         body: `${sender.name} te ha invitado a jugar en la mesa ${targetRoomId}`,
+        badge: pendingCount,
         data: {
           url: `/?room=${targetRoomId}&invite=${result.invitation.id}`,
           roomId: targetRoomId,

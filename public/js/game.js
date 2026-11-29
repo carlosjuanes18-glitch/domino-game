@@ -3346,12 +3346,18 @@
         return;
       }
       
+      const currentOrigin = window.location.origin;
       const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone;
       if (isStandalone) {
         setLobbyInstallButtonState(true);
-        alert('ℹ️ Ya estás dentro del juego.\n\nPara que tu teléfono tome el nuevo icono neón en la pantalla:\n1. Sal de aquí y ve a la pantalla de tu celular donde están tus apps.\n2. Mantén presionado el icono anterior de Dominó y dale "Desinstalar" o "Eliminar".\n3. Abre la app de Google Chrome y entra a:\nhttps://domino-game-6fw2.onrender.com\n4. Toca los 3 puntos (⋮) arriba a la derecha y elige "Instalar aplicación".');
+        alert(`ℹ️ Ya estás dentro del juego.\n\nPara que tu teléfono tome el nuevo icono neón en la pantalla:\n1. Sal de aquí y ve a la pantalla de tu celular donde están tus apps.\n2. Mantén presionado el icono anterior de Dominó y dale "Desinstalar" o "Eliminar".\n3. Abre la app de Google Chrome y entra a:\n${currentOrigin}\n4. Toca los 3 puntos (⋮) arriba a la derecha y elige "Instalar aplicación".`);
       } else {
         alert('ℹ️ Para instalar el acceso directo con el nuevo icono:\n1. Si ya tienes un icono viejo en tu pantalla de inicio, desinstálalo primero.\n2. En Google Chrome, toca los 3 puntos verticales (⋮) arriba a la derecha.\n3. Selecciona "Instalar aplicación" o "Agregar a la pantalla principal".');
+      }
+
+      // Solicitar permiso de notificaciones para que aparezca el número en el icono
+      if ('Notification' in window && Notification.permission === 'default') {
+        setupWebPush().catch(() => {});
       }
     });
   }
@@ -3401,6 +3407,10 @@
   if (btnOpenFriends) {
     btnOpenFriends.addEventListener('click', () => {
       window.soundManager.playTileClick();
+      // Solicitar permiso de notificaciones para que aparezca el número en el icono al invitar
+      if ('Notification' in window && Notification.permission === 'default') {
+        setupWebPush().catch(() => {});
+      }
       updateFriendLinkField();
       if (friendsModal) {
         friendsModal.classList.remove('hidden');
@@ -3637,6 +3647,10 @@
     showToast(`👥 ¡Nueva solicitud de amistad de ${data.from?.name || 'un jugador'}!`);
     window.soundManager.playPop();
     syncSessionWithServer();
+    showSystemNotification(
+      '👥 Solicitud de amistad en Dominó',
+      `${data.from?.name || 'Un jugador'} te ha enviado una solicitud de amistad.`
+    );
   });
 
   socket.on('friend_request_result', (result) => {
@@ -3727,6 +3741,30 @@
     } catch (e) {}
   }
 
+  // Disparar notificación del sistema para que el lanzador de Android / Windows pinte el número en el icono de la app
+  function showSystemNotification(title, body, url = '/') {
+    if (!('Notification' in window)) return;
+    if (Notification.permission === 'granted') {
+      if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.ready.then(reg => {
+          reg.showNotification(title, {
+            body: body,
+            icon: '/images/icon-192.png',
+            badge: '/images/favicon.png',
+            vibrate: [200, 100, 200],
+            tag: 'domino-invitation',
+            renotify: true,
+            data: { url: url }
+          }).catch(() => {});
+        }).catch(() => {});
+      } else {
+        try {
+          new Notification(title, { body, icon: '/images/icon-192.png' });
+        } catch (e) {}
+      }
+    }
+  }
+
   function updateFriendsBadges() {
     const reqCount = Array.isArray(pendingRequests) ? pendingRequests.length : 0;
     const invCount = Array.isArray(pendingInvitations) ? pendingInvitations.length : 0;
@@ -3754,6 +3792,15 @@
 
     // Actualizar el número en el icono de la aplicación (en el celular, barra y pestaña)
     updateAppIconBadge(totalCount);
+
+    // Si ya no hay pendientes, limpiar notificaciones del sistema
+    if (totalCount === 0 && 'serviceWorker' in navigator) {
+      navigator.serviceWorker.ready.then(reg => {
+        reg.getNotifications().then(notifications => {
+          notifications.forEach(n => n.close());
+        }).catch(() => {});
+      }).catch(() => {});
+    }
   }
 
   // Conjunto de amigos seleccionados para invitar en bloque (de 1 a 3 amigos)
@@ -4081,6 +4128,11 @@
     }
     updateFriendsBadges();
     showGameInviteModal(data);
+    showSystemNotification(
+      '🀫 ¡Invitación a jugar Dominó!',
+      `${data.fromName || 'Un amigo'} te ha invitado a jugar en la mesa ${data.roomId || ''}`,
+      `/?room=${data.roomId}`
+    );
   });
 
   socket.on('game_invite_response', (data) => {

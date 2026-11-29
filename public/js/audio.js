@@ -1,23 +1,22 @@
 // Sistema de Audio Web y Efectos Táctiles Hápticos
-// CDN de GitHub gratuito con ancho de banda ilimitado para no consumir datos de Render
+// Soporte completo para móviles (iOS Safari y Android) con HTTP 206 Partial Content y caché local
 const CDN_AUDIO_BASE = 'https://cdn.jsdelivr.net/gh/carlosjuanes18-glitch/domino-game@main/public/audio';
-const GHPAGES_AUDIO_BASE = 'https://carlosjuanes18-glitch.github.io/domino-game/public/audio';
 
-function createCdnAudio(fileName, loop = false, volume = 0.5) {
-  const cdnUrl = `${CDN_AUDIO_BASE}/${fileName}`;
-  const ghUrl = `${GHPAGES_AUDIO_BASE}/${fileName}`;
+function createAudio(fileName, loop = false, volume = 0.5) {
   const localUrl = `/audio/${fileName}`;
+  const cdnUrl = `${CDN_AUDIO_BASE}/${fileName}`;
 
-  const audio = new Audio(cdnUrl);
+  // Ruta local con soporte para rangos HTTP 206 que requieren iOS Safari y Android Chrome
+  const audio = new Audio(localUrl);
   audio.loop = loop;
   audio.volume = volume;
-  audio.preload = 'none'; // ¡Crucial! No descargar hasta que se vaya a reproducir
+  audio.preload = 'auto';
 
+  // Si por alguna razón la ruta local fallara en streaming, fallback a CDN
   audio.addEventListener('error', () => {
-    if (audio.src === cdnUrl) {
-      audio.src = ghUrl;
-    } else if (audio.src === ghUrl) {
-      audio.src = localUrl;
+    if (audio.src.endsWith(localUrl)) {
+      audio.src = cdnUrl;
+      audio.load();
     }
   });
 
@@ -29,9 +28,9 @@ class SoundManager {
     this.ctx = null;
     this.muted = false;
 
-    // Música de Fondo: Servida gratis desde GitHub CDN sin gastar ancho de banda de Render
-    this.bgmOverworld = createCdnAudio('mario-overworld.mp3', true, 0.35);
-    this.bgmUnderground = createCdnAudio('mario-underground.mp3', true, 0.35);
+    // Música de Fondo Durante Partida: Super Mario Bros Overworld (inicial) y Underground (a 3 fichas)
+    this.bgmOverworld = createAudio('mario-overworld.mp3', true, 0.35);
+    this.bgmUnderground = createAudio('mario-underground.mp3', true, 0.35);
 
     this.currentBgmTrack = 'overworld';
     this.bgm = this.bgmOverworld;
@@ -43,22 +42,22 @@ class SoundManager {
     this.isBombExclusive = false;
     this.bombEndTimeout = null;
 
-    // Archivos de audio reales personalizados (servidos gratis por CDN)
+    // Archivos de audio reales personalizados
     this.audioFiles = {
-      snareReveal: createCdnAudio('snare-roll-reveal.v4.mp3', false, 0.5),
-      laughter: createCdnAudio('freesound_community-laughter3-43820.mp3', false, 0.5),
-      scream: createCdnAudio('freesound_community-terror-scream-grito-terror-101302.mp3', false, 0.5),
-      no: createCdnAudio('freesound_community-no-96018.mp3', false, 0.5),
-      failureTrumpet: createCdnAudio('universfield-failure-trumpet-242645.mp3', false, 0.5),
-      angry: createCdnAudio('whatsapp-angry.mpeg', false, 0.5),
-      champions: createCdnAudio('queen-champions.mp3', false, 0.6),
-      timeBomb: createCdnAudio('bomba-tiempo.mp3', false, 0.6),
-      psychosis: createCdnAudio('psicosis.mp3', false, 0.6),
-      marioPass: createCdnAudio('mario-pipe-pass.mp3', false, 0.5),
-      marioCastleClear: createCdnAudio('mario-castle-clear.mp3', false, 0.5),
-      marioPowerUp: createCdnAudio('mario-powerup.mp3', false, 0.5),
-      gameOver: createCdnAudio('gameOver.mp3', false, 0.5),
-      youWin: createCdnAudio('you-win-perfect.mp3', false, 0.5)
+      snareReveal: createAudio('snare-roll-reveal.v4.mp3', false, 0.5),
+      laughter: createAudio('freesound_community-laughter3-43820.mp3', false, 0.5),
+      scream: createAudio('freesound_community-terror-scream-grito-terror-101302.mp3', false, 0.5),
+      no: createAudio('freesound_community-no-96018.mp3', false, 0.5),
+      failureTrumpet: createAudio('universfield-failure-trumpet-242645.mp3', false, 0.5),
+      angry: createAudio('whatsapp-angry.mpeg', false, 0.5),
+      champions: createAudio('queen-champions.mp3', false, 0.6),
+      timeBomb: createAudio('bomba-tiempo.mp3', false, 0.6),
+      psychosis: createAudio('psicosis.mp3', false, 0.6),
+      marioPass: createAudio('mario-pipe-pass.mp3', false, 0.5),
+      marioCastleClear: createAudio('mario-castle-clear.mp3', false, 0.5),
+      marioPowerUp: createAudio('mario-powerup.mp3', false, 0.5),
+      gameOver: createAudio('gameOver.mp3', false, 0.5),
+      youWin: createAudio('you-win-perfect.mp3', false, 0.5)
     };
   }
 
@@ -70,8 +69,32 @@ class SoundManager {
       }
     }
     if (this.ctx && this.ctx.state === 'suspended') {
-      this.ctx.resume();
+      this.ctx.resume().catch(() => {});
     }
+  }
+
+  unlockMobileAudio() {
+    this.init();
+    if (this.ctx && this.ctx.state === 'suspended') {
+      this.ctx.resume().catch(() => {});
+    }
+    // Despertar el permiso de reproducción en navegadores móviles
+    const unlockList = [this.bgmOverworld, this.bgmUnderground, this.audioFiles.marioPass];
+    unlockList.forEach(a => {
+      if (a && a.paused) {
+        try {
+          const p = a.play();
+          if (p !== undefined) {
+            p.then(() => {
+              if (!this.bgmDesired) {
+                a.pause();
+                a.currentTime = 0;
+              }
+            }).catch(() => {});
+          }
+        } catch (e) {}
+      }
+    });
   }
 
   toggleMute() {

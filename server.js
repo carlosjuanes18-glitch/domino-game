@@ -19,11 +19,16 @@ const PORT = process.env.PORT || 3000;
 
 app.use(express.json());
 
-// Desactivar caché agresivo en navegadores móviles para garantizar siempre la versión más reciente
+// Control de caché para garantizar scripts actualizados y almacenar audios en caché local para no consumir datos
 app.use((req, res, next) => {
-  res.set('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
-  res.set('Pragma', 'no-cache');
-  res.set('Expires', '0');
+  if (req.path.startsWith('/audio/') || req.path.startsWith('/images/')) {
+    res.set('Cache-Control', 'public, max-age=604800, stale-while-revalidate=86400');
+    res.set('Accept-Ranges', 'bytes');
+  } else {
+    res.set('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
+    res.set('Pragma', 'no-cache');
+    res.set('Expires', '0');
+  }
   next();
 });
 
@@ -81,12 +86,16 @@ app.get('/api/invitations/:playerId', (req, res) => {
 });
 
 app.use(express.static(path.join(__dirname, 'public'), {
-  etag: false,
-  maxAge: 0,
+  etag: true,
   setHeaders: (res, filePath) => {
-    res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
-    res.setHeader('Pragma', 'no-cache');
-    res.setHeader('Expires', '0');
+    if (filePath.includes(path.sep + 'audio' + path.sep) || filePath.includes(path.sep + 'images' + path.sep)) {
+      res.setHeader('Cache-Control', 'public, max-age=604800, stale-while-revalidate=86400');
+      res.setHeader('Accept-Ranges', 'bytes');
+    } else {
+      res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+      res.setHeader('Pragma', 'no-cache');
+      res.setHeader('Expires', '0');
+    }
   }
 }));
 
@@ -196,6 +205,7 @@ function createInitialRoom(roomId, hostSocketId) {
 }
 
 function getSafeRoomData(room, requesterSocketId) {
+  const reqPlayerId = socketToPlayerId.get(requesterSocketId);
   const disconnectedSeatWaiting = room.players.find(p => p.seat === room.currentTurnSeat && p.isDisconnected)?.seat;
   return {
     id: room.id,
@@ -230,16 +240,28 @@ function getSafeRoomData(room, requesterSocketId) {
       points: p.points || 0,
       isDisconnected: p.isDisconnected || false,
       disconnectedAt: p.disconnectedAt || null,
-      // Solo enviamos la mano si es el jugador solicitante
-      hand: (p.socketId === requesterSocketId) ? p.hand : undefined
+      // Solo enviamos la mano si es el jugador solicitante (por socketId o playerId verificado)
+      hand: (p.socketId === requesterSocketId || (reqPlayerId && p.playerId && p.playerId === reqPlayerId)) ? p.hand : undefined
     }))
   };
 }
 
 function broadcastRoom(room) {
   room.players.forEach(p => {
-    if (!p.isBot && p.socketId) {
-      io.to(p.socketId).emit('room_update', getSafeRoomData(room, p.socketId));
+    if (!p.isBot) {
+      let targetSocketId = p.socketId;
+      // Si el socketId guardado no está vivo, buscar en los sockets activos del jugador
+      if ((!targetSocketId || !io.sockets.sockets.has(targetSocketId)) && p.playerId) {
+        const liveSet = userSockets.get(p.playerId);
+        if (liveSet && liveSet.size > 0) {
+          targetSocketId = Array.from(liveSet)[liveSet.size - 1];
+          p.socketId = targetSocketId;
+          p.isDisconnected = false;
+        }
+      }
+      if (targetSocketId && io.sockets.sockets.has(targetSocketId)) {
+        io.to(targetSocketId).emit('room_update', getSafeRoomData(room, targetSocketId));
+      }
     }
   });
 }
@@ -1485,10 +1507,36 @@ io.on('connection', (socket) => {
   });
 
   // Iniciar partida
-  socket.on('start_game', () => {
-    if (!currentRoomId) return;
-    const room = rooms.get(currentRoomId);
+  socket.on('start_game', (data) => {
+    let targetRoomId = (data && data.roomId) || currentRoomId;
+    let room = targetRoomId ? rooms.get(targetRoomId) : null;
+    if (!room) {
+      for (const r of rooms.values()) {
+        if (r.players && r.players.some(p => p.socketId === socket.id || (data && data.playerId && p.playerId === data.playerId))) {
+          room = r;
+          targetRoomId = r.id;
+          break;
+        }
+      }
+    }
     if (!room || room.status === 'playing') return;
+
+    currentRoomId = room.id;
+    socket.join(room.id);
+
+    // Asegurar que el anfitrión esté sincronizado con su socket vivo
+    const pId = (data && data.playerId) || socketToPlayerId.get(socket.id);
+    const cId = data && data.clientId;
+    let hostPlayer = room.players.find(p => p.socketId === socket.id || (pId && p.playerId === pId) || (cId && p.clientId === cId));
+    if (!hostPlayer && room.hostId) {
+      hostPlayer = room.players.find(p => p.socketId === room.hostId);
+    }
+    if (hostPlayer) {
+      hostPlayer.socketId = socket.id;
+      hostPlayer.isDisconnected = false;
+      hostPlayer.disconnectedAt = null;
+      room.hostId = socket.id;
+    }
 
     if (room.hostId && room.hostId !== socket.id) {
       socket.emit('error_message', 'Solo el anfitrión puede iniciar la partida.');
@@ -1502,15 +1550,36 @@ io.on('connection', (socket) => {
     }
 
     startRound(room);
+    // Emisión directa garantizada al anfitrión que dio clic a empezar
+    socket.emit('room_update', getSafeRoomData(room, socket.id));
   });
 
   // Siguiente ronda
-  socket.on('next_round', () => {
-    if (!currentRoomId) return;
-    const room = rooms.get(currentRoomId);
+  socket.on('next_round', (data) => {
+    let targetRoomId = (data && data.roomId) || currentRoomId;
+    let room = targetRoomId ? rooms.get(targetRoomId) : null;
+    if (!room) {
+      for (const r of rooms.values()) {
+        if (r.players && r.players.some(p => p.socketId === socket.id || (data && data.playerId && p.playerId === data.playerId))) {
+          room = r;
+          targetRoomId = r.id;
+          break;
+        }
+      }
+    }
     if (!room || room.status !== 'round_end') return;
 
+    const pId = (data && data.playerId) || socketToPlayerId.get(socket.id);
+    const cId = data && data.clientId;
+    let clickPlayer = room.players.find(p => p.socketId === socket.id || (pId && p.playerId === pId) || (cId && p.clientId === cId));
+    if (clickPlayer) {
+      clickPlayer.socketId = socket.id;
+      clickPlayer.isDisconnected = false;
+      clickPlayer.disconnectedAt = null;
+    }
+
     startRound(room);
+    socket.emit('room_update', getSafeRoomData(room, socket.id));
   });
 
   // Sincronizar mesa a petición del cliente (para recuperarse de bloqueos o reconexiones)

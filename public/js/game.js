@@ -684,7 +684,23 @@
     // Ocultar modal del lobby de inmediato para evitar que quede congelado en pantalla
     lobbyModal.classList.add('hidden');
     lobbyModal.style.display = 'none';
-    socket.emit('start_game');
+    socket.emit('start_game', {
+      roomId: currentRoom ? currentRoom.id : null,
+      playerId: myPlayerId,
+      clientId: myClientId
+    });
+
+    // Failsafe: Si en 900ms el estado de la sala no ha cambiado a 'playing' o no tenemos fichas,
+    // solicitar refresco inmediato al servidor para garantizar la sincronización de fichas
+    setTimeout(() => {
+      if (!currentRoom || currentRoom.status !== 'playing' || !myHand || myHand.length === 0) {
+        socket.emit('request_room_refresh', {
+          roomId: (currentRoom && currentRoom.id) || null,
+          playerId: myPlayerId,
+          clientId: myClientId
+        });
+      }
+    }, 900);
   });
 
   // Botón: Regresar a la pantalla de inicio desde la Sala de Espera
@@ -817,13 +833,26 @@
     const banner = document.getElementById('reconnectBanner');
     if (banner) banner.classList.add('hidden');
 
-    // Determinar mySeat de inmediato si aún no está asignado o varió
-    if (mySeat === null || !room.players.some(p => p.seat === mySeat)) {
-      const me = room.players.find(p => p.hand !== undefined) ||
-                 room.players.find(p => (myPlayerId && p.playerId === myPlayerId) || (myClientId && p.clientId === myClientId));
-      if (me) {
-        mySeat = me.seat;
-      }
+    // 1. Identificar inequívocamente al jugador correspondiente a este cliente ("Yo")
+    // En partida activa, el jugador que tiene el arreglo 'hand' definido es 100% este cliente
+    let me = room.players.find(p => p.hand !== undefined && Array.isArray(p.hand));
+
+    // Si aún no hay mano repartida (o estamos en lobby), buscar por playerId o clientId
+    if (!me) {
+      me = room.players.find(p =>
+        (myPlayerId && p.playerId === myPlayerId) ||
+        (myClientId && (p.clientId === myClientId || p.playerId === myClientId))
+      );
+    }
+
+    // Si aún no se encontró, buscar por el asiento actual guardado si coincide
+    if (!me && mySeat !== null) {
+      me = room.players.find(p => p.seat === mySeat);
+    }
+
+    // Si se encontró al jugador, sincronizar mySeat inmediatamente con su asiento real
+    if (me && me.seat !== undefined && me.seat !== null) {
+      mySeat = me.seat;
     }
 
     if (isAttemptingRecovery) {
@@ -871,11 +900,28 @@
     // Actualizar el Tablero de Fichas
     window.dominoRenderer.renderBoard(room.board, room.leftEnd, room.rightEnd, boardContainer);
 
-    // Obtener mis datos y mi mano
-    const myPlayer = room.players.find(p => p.seat === mySeat);
-    if (myPlayer && myPlayer.hand) {
-      myHand = myPlayer.hand;
+    // Obtener mis datos y mi mano de forma infalible:
+    // Buscar prioritariamente al jugador que posea el array 'hand' definido
+    const handPlayer = room.players.find(p => p.hand !== undefined && Array.isArray(p.hand)) ||
+                       room.players.find(p => p.seat === mySeat);
+
+    if (handPlayer && handPlayer.hand && Array.isArray(handPlayer.hand) && handPlayer.hand.length > 0) {
+      myHand = handPlayer.hand;
+      mySeat = handPlayer.seat; // Garantizar sincronía estricta de mi asiento
       renderPlayerHand(room);
+    } else if (room.status === 'playing') {
+      // Mecanismo de autorrecuperación inmediata:
+      // Si la partida está activa pero por alguna razón no llegaron las fichas,
+      // solicitar una sincronización inmediata al servidor para recuperarlas
+      if (!window._lastAutoRefresh || Date.now() - window._lastAutoRefresh > 1500) {
+        window._lastAutoRefresh = Date.now();
+        console.warn('⚠️ Partida activa sin fichas en mano detectada. Solicitando sincronización inmediata...');
+        socket.emit('request_room_refresh', {
+          roomId: room.id,
+          playerId: myPlayerId,
+          clientId: myClientId
+        });
+      }
     }
 
     // Actualizar Cuaderno de Puntuaciones
@@ -1597,7 +1643,11 @@
     window.soundManager.playTileClick();
     roundOverModal.classList.add('hidden');
     roundOverModal.style.display = 'none';
-    socket.emit('next_round');
+    socket.emit('next_round', {
+      roomId: currentRoom ? currentRoom.id : null,
+      playerId: myPlayerId,
+      clientId: myClientId
+    });
   });
 
   // ==========================================
@@ -4221,13 +4271,19 @@
     });
   }
 
-  // Desbloqueo de audio y arranque de música de fondo en la primera interacción
-  document.addEventListener('click', () => {
-    window.soundManager.init();
-    if (currentRoom && currentRoom.status === 'playing') {
-      window.soundManager.startBgm();
+  // Desbloqueo universal de audio en móviles al primer toque de pantalla (touchstart, touchend, pointerdown, click)
+  const unlockAudioMobile = () => {
+    if (window.soundManager) {
+      window.soundManager.unlockMobileAudio();
+      if (currentRoom && currentRoom.status === 'playing') {
+        window.soundManager.startBgm();
+      }
     }
-  });
+  };
+  window.addEventListener('touchstart', unlockAudioMobile, { passive: true, once: true });
+  window.addEventListener('touchend', unlockAudioMobile, { passive: true, once: true });
+  window.addEventListener('pointerdown', unlockAudioMobile, { passive: true, once: true });
+  window.addEventListener('click', unlockAudioMobile, { once: true });
 
   // Auto-cierre suave de la pantalla Splash de Bienvenida (Conejo Matrix)
   setTimeout(() => {

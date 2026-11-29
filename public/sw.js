@@ -1,5 +1,5 @@
 // Service Worker para Dominó Clásico - Web Push & PWA
-const CACHE_NAME = 'domino-cache-v46.0';
+const CACHE_NAME = 'domino-cache-v47.0';
 const STATIC_ASSETS = [
   '/',
   '/index.html',
@@ -17,27 +17,7 @@ const STATIC_ASSETS = [
   '/images/icon-maskable-512.png',
   '/images/apple-touch-icon.png',
   '/images/favicon.png',
-  '/images/rabbit-matrix.jpg',
-  '/images/app-matrix-domino.jpg',
-  '/manifest.json',
-  '/audio/bomba-tiempo.mp3',
-  '/audio/psicosis.mp3',
-  '/images/avatars/avatar_1.png',
-  '/images/avatars/avatar_2.png',
-  '/images/avatars/avatar_3.png',
-  '/images/avatars/avatar_4.png',
-  '/images/avatars/avatar_5.png',
-  '/images/avatars/avatar_6.png',
-  '/images/avatars/avatar_7.png',
-  '/images/avatars/avatar_8.png',
-  '/images/avatars/avatar_9.png',
-  '/images/avatars/avatar_10.png',
-  '/images/avatars/avatar_11.png',
-  '/images/avatars/avatar_12.png',
-  '/images/avatars/avatar_13.png',
-  '/images/avatars/avatar_14.png',
-  '/images/avatars/avatar_15.png',
-  '/images/avatars/avatar_16.png'
+  '/manifest.json'
 ];
 
 self.addEventListener('install', (event) => {
@@ -61,6 +41,44 @@ self.addEventListener('activate', (event) => {
       );
     }).then(() => self.clients.claim())
   );
+});
+
+// Intercepción de red: Caché local persistente para audios e imágenes externas (CDN)
+// Una vez descargado en el teléfono, nunca más vuelve a pedir datos a internet
+self.addEventListener('fetch', (event) => {
+  const url = new URL(event.request.url);
+
+  // Ignorar sockets y peticiones que no sean GET
+  if (event.request.method !== 'GET' || url.pathname.startsWith('/socket.io/')) {
+    return;
+  }
+
+  // Audios desde CDN, GitHub Pages o locales: Cache-First
+  const isAudioOrAsset = url.pathname.endsWith('.mp3') ||
+    url.pathname.endsWith('.mpeg') ||
+    url.hostname.includes('jsdelivr.net') ||
+    url.hostname.includes('github.io');
+
+  if (isAudioOrAsset) {
+    event.respondWith(
+      caches.open(CACHE_NAME).then(async (cache) => {
+        const cachedResponse = await cache.match(event.request);
+        if (cachedResponse) {
+          return cachedResponse;
+        }
+        try {
+          const networkResponse = await fetch(event.request);
+          if (networkResponse && networkResponse.status === 200) {
+            cache.put(event.request, networkResponse.clone());
+          }
+          return networkResponse;
+        } catch (err) {
+          return cachedResponse || Response.error();
+        }
+      })
+    );
+    return;
+  }
 });
 
 // Manejo de notificaciones Push cuando la pestaña está cerrada

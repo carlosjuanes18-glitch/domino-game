@@ -1,19 +1,37 @@
 // Sistema de Audio Web y Efectos Táctiles Hápticos
+// CDN de GitHub gratuito con ancho de banda ilimitado para no consumir datos de Render
+const CDN_AUDIO_BASE = 'https://cdn.jsdelivr.net/gh/carlosjuanes18-glitch/domino-game@main/public/audio';
+const GHPAGES_AUDIO_BASE = 'https://carlosjuanes18-glitch.github.io/domino-game/public/audio';
+
+function createCdnAudio(fileName, loop = false, volume = 0.5) {
+  const cdnUrl = `${CDN_AUDIO_BASE}/${fileName}`;
+  const ghUrl = `${GHPAGES_AUDIO_BASE}/${fileName}`;
+  const localUrl = `/audio/${fileName}`;
+
+  const audio = new Audio(cdnUrl);
+  audio.loop = loop;
+  audio.volume = volume;
+  audio.preload = 'none'; // ¡Crucial! No descargar hasta que se vaya a reproducir
+
+  audio.addEventListener('error', () => {
+    if (audio.src === cdnUrl) {
+      audio.src = ghUrl;
+    } else if (audio.src === ghUrl) {
+      audio.src = localUrl;
+    }
+  });
+
+  return audio;
+}
+
 class SoundManager {
   constructor() {
     this.ctx = null;
     this.muted = false;
 
-    // Música de Fondo Durante Partida: Super Mario Bros Overworld (inicial) y Underground (a 3 fichas)
-    this.bgmOverworld = new Audio('/audio/mario-overworld.mp3');
-    this.bgmOverworld.loop = true;
-    this.bgmOverworld.volume = 0.35;
-    this.bgmOverworld.preload = 'auto';
-
-    this.bgmUnderground = new Audio('/audio/mario-underground.mp3');
-    this.bgmUnderground.loop = true;
-    this.bgmUnderground.volume = 0.35;
-    this.bgmUnderground.preload = 'auto';
+    // Música de Fondo: Servida gratis desde GitHub CDN sin gastar ancho de banda de Render
+    this.bgmOverworld = createCdnAudio('mario-overworld.mp3', true, 0.35);
+    this.bgmUnderground = createCdnAudio('mario-underground.mp3', true, 0.35);
 
     this.currentBgmTrack = 'overworld';
     this.bgm = this.bgmOverworld;
@@ -25,28 +43,23 @@ class SoundManager {
     this.isBombExclusive = false;
     this.bombEndTimeout = null;
 
-    // Archivos de audio reales personalizados
+    // Archivos de audio reales personalizados (servidos gratis por CDN)
     this.audioFiles = {
-      snareReveal: new Audio('/audio/snare-roll-reveal.v4.mp3'),
-      laughter: new Audio('/audio/freesound_community-laughter3-43820.mp3'),
-      scream: new Audio('/audio/freesound_community-terror-scream-grito-terror-101302.mp3'),
-      no: new Audio('/audio/freesound_community-no-96018.mp3'),
-      failureTrumpet: new Audio('/audio/universfield-failure-trumpet-242645.mp3'),
-      angry: new Audio('/audio/whatsapp-angry.mpeg'),
-      champions: new Audio('/audio/queen-champions.mp3'),
-      timeBomb: new Audio('/audio/bomba-tiempo.mp3'),
-      psychosis: new Audio('/audio/psicosis.mp3?v=44.0'),
-      marioPass: new Audio('/audio/mario-pipe-pass.mp3'),
-      marioCastleClear: new Audio('/audio/mario-castle-clear.mp3'),
-      marioPowerUp: new Audio('/audio/mario-powerup.mp3'),
-      gameOver: new Audio('/audio/gameOver.mp3'),
-      youWin: new Audio('/audio/you-win-perfect.mp3')
+      snareReveal: createCdnAudio('snare-roll-reveal.v4.mp3', false, 0.5),
+      laughter: createCdnAudio('freesound_community-laughter3-43820.mp3', false, 0.5),
+      scream: createCdnAudio('freesound_community-terror-scream-grito-terror-101302.mp3', false, 0.5),
+      no: createCdnAudio('freesound_community-no-96018.mp3', false, 0.5),
+      failureTrumpet: createCdnAudio('universfield-failure-trumpet-242645.mp3', false, 0.5),
+      angry: createCdnAudio('whatsapp-angry.mpeg', false, 0.5),
+      champions: createCdnAudio('queen-champions.mp3', false, 0.6),
+      timeBomb: createCdnAudio('bomba-tiempo.mp3', false, 0.6),
+      psychosis: createCdnAudio('psicosis.mp3', false, 0.6),
+      marioPass: createCdnAudio('mario-pipe-pass.mp3', false, 0.5),
+      marioCastleClear: createCdnAudio('mario-castle-clear.mp3', false, 0.5),
+      marioPowerUp: createCdnAudio('mario-powerup.mp3', false, 0.5),
+      gameOver: createCdnAudio('gameOver.mp3', false, 0.5),
+      youWin: createCdnAudio('you-win-perfect.mp3', false, 0.5)
     };
-
-    // Precarga automática de audios
-    Object.values(this.audioFiles).forEach(a => {
-      a.preload = 'auto';
-    });
   }
 
   init() {

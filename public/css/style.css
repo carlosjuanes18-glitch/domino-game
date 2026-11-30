@@ -826,6 +826,14 @@ body {
   filter: drop-shadow(0 8px 22px rgba(2, 132, 199, 0.85));
 }
 
+.slow-coyote-img {
+  width: 1.55em;
+  height: 1.55em;
+  display: block;
+  object-fit: contain;
+  filter: drop-shadow(0 8px 22px rgba(217, 119, 6, 0.85));
+}
+
 @keyframes slowFloatEntireScreen {
   0% {
     opacity: 0;
@@ -2262,4 +2270,83 @@ body {
   line-height: 1;
   margin-top: -4px;
 }
+
+/* Escena cómica del Coyote Explotado (Lonje Moco: "Fue horrible... fue horrible") */
+.coyote-slow-overlay {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 1000000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.coyote-slow-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  animation: coyoteSlowRise 5.4s cubic-bezier(0.2, 0.95, 0.35, 1) forwards;
+  will-change: transform, opacity;
+}
+
+@keyframes coyoteSlowRise {
+  0% {
+    opacity: 0;
+    transform: translateY(220px) scale(0.65) rotate(-8deg);
+  }
+  18% {
+    opacity: 1;
+    transform: translateY(-10px) scale(1.12) rotate(4deg);
+  }
+  30% {
+    opacity: 1;
+    transform: translateY(0) scale(1.04) rotate(-2deg);
+  }
+  50% {
+    opacity: 1;
+    transform: translateY(-8px) scale(1.08) rotate(2deg);
+  }
+  80% {
+    opacity: 1;
+    transform: translateY(-15px) scale(1.02) rotate(-1deg);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-70px) scale(0.85) rotate(6deg);
+  }
+}
+
+.coyote-exploded-big-img {
+  width: 175px;
+  height: 190px;
+  object-fit: contain;
+  filter: drop-shadow(0 14px 35px rgba(0, 0, 0, 0.95)) drop-shadow(0 0 22px rgba(245, 158, 11, 0.65));
+  animation: coyoteDizzyWobble 0.35s infinite alternate ease-in-out;
+}
+
+@keyframes coyoteDizzyWobble {
+  0% { transform: rotate(-3deg) translateY(0); }
+  100% { transform: rotate(3deg) translateY(-6px); }
+}
+
+.coyote-shout {
+  position: relative;
+  margin-bottom: -15px;
+  z-index: 2;
+  white-space: nowrap;
+  font-family: 'Impact', 'Arial Black', sans-serif;
+  font-size: 1.15rem;
+  letter-spacing: 0.5px;
+  padding: 6px 16px;
+  border-radius: 9999px;
+  background: linear-gradient(135deg, #78350f, #451a03);
+  color: #fef08a;
+  border: 2px solid #f59e0b;
+  box-shadow: 0 8px 25px rgba(0, 0, 0, 0.8), 0 0 15px rgba(245, 158, 11, 0.5);
+  animation: shoutWiggle 0.22s infinite alternate;
+}
+
 

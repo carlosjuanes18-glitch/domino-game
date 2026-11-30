@@ -53,6 +53,7 @@ class SoundManager {
       champions: createAudio('queen-champions.mp3', false, 0.6),
       timeBomb: createAudio('bomba-tiempo.mp3', false, 0.6),
       psychosis: createAudio('psicosis.mp3', false, 0.6),
+      lonjeMoco: createAudio('lonje-moco.mp3', false, 0.7),
       marioPass: createAudio('mario-pipe-pass.mp3', false, 0.5),
       marioCastleClear: createAudio('mario-castle-clear.mp3', false, 0.5),
       marioPowerUp: createAudio('mario-powerup.mp3', false, 0.5),
@@ -417,6 +418,11 @@ class SoundManager {
   // Tema de Psicosis (para el emoji de Dominó Psicópata con cuchillo)
   playPsychosis() {
     this.playAudio('psychosis', 0.95);
+  }
+
+  // Audio de El Lonje Moco ("¡Fue horrible, fue horrible!") para el emoji del Coyote Explotado
+  playLonjeMoco() {
+    this.playAudio('lonjeMoco', 0.95);
   }
 
   // Sonido de colocar ficha de dominó (impacto nítido de marfil/madera)

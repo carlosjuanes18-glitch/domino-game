@@ -2059,6 +2059,10 @@
       // Dominó Psicópata con cuchillo -> Tema de Psicosis mejorado
       window.soundManager.playPsychosis();
       triggerPsychoChaseAnimation();
+    } else if (data.emoji === 'COYOTE_EXPLODED' || (data.text && (data.text.includes('horrible') || data.text.includes('Coyote')))) {
+      // Coyote del Correcaminos Explotado -> Audio de El Lonje Moco
+      window.soundManager.playLonjeMoco();
+      triggerCoyoteExplosionSlowAnimation();
     } else if (data.emoji === '😂') {
       window.soundManager.playLaughter();
     } else if (data.emoji === '😱' || data.emoji === '💀') {
@@ -2105,6 +2109,8 @@
       miniBubble.className = 'avatar-reaction-bubble';
       if (content === 'DOMINO_PSYCHO') {
         miniBubble.innerHTML = `<img src="/images/domino-psycho.svg" class="w-8 h-8 inline-block object-contain" alt="Dominó Psicópata">`;
+      } else if (content === 'COYOTE_EXPLODED') {
+        miniBubble.innerHTML = `<img src="/images/coyote-exploded.svg" class="w-8 h-8 inline-block object-contain" alt="Coyote Explotado">`;
       } else {
         miniBubble.textContent = content;
       }
@@ -2115,7 +2121,7 @@
     }
 
     // Detectar si es un emoji individual o una frase de texto
-    const isSingleEmoji = (content.length <= 4 && !content.includes(' ')) || content === 'DOMINO_PSYCHO' || content === 'DOMINO_SCARED';
+    const isSingleEmoji = (content.length <= 4 && !content.includes(' ')) || content === 'DOMINO_PSYCHO' || content === 'DOMINO_SCARED' || content === 'COYOTE_EXPLODED';
 
     if (isSingleEmoji) {
       if (content === 'DOMINO_PSYCHO' || content === 'DOMINO_SCARED') {
@@ -2124,6 +2130,11 @@
         psychoThematic.forEach((em, idx) => {
           setTimeout(() => createSlowScreenEmoji(em, idx, psychoThematic.length), idx * 210);
         });
+        return;
+      }
+
+      if (content === 'COYOTE_EXPLODED') {
+        triggerCoyoteExplosionSlowAnimation();
         return;
       }
 
@@ -2146,6 +2157,9 @@
       if (content.includes('Psicópata')) {
         triggerPsychoChaseAnimation();
         thematicIcons = ['DOMINO_SCARED', 'DOMINO_PSYCHO', '🔪', '🩸', '😱', 'DOMINO_SCARED', 'DOMINO_PSYCHO', '🔪', '🩸', '💦', '🏃‍♂️', '💨'];
+      } else if (content.includes('horrible') || content.includes('Coyote')) {
+        triggerCoyoteExplosionSlowAnimation();
+        thematicIcons = ['COYOTE_EXPLODED', '💣', '💥', '🩹', '💫', 'COYOTE_EXPLODED', '💣', '💥', '🩹', '😵‍💫', 'COYOTE_EXPLODED', '💣'];
       } else if (content.includes('volar la papada') || content.includes('BOMBA') || content.includes('PUNTAS') || content.includes('💣')) {
         thematicIcons = ['💣', '💥', '🔥', '💣', '💥', '🔥', '💣', '💥', '🔥', '💣', '💥', '🔥'];
       } else if (content.includes('PASAR A') || content.includes('🍄') || content.includes('PowerUp')) {
@@ -2201,6 +2215,33 @@
     setTimeout(() => {
       if (overlay.parentNode) overlay.parentNode.removeChild(overlay);
     }, 4800);
+  }
+
+  // Animación cómica del Coyote Explotado (El Lonje Moco: "¡Fue horrible... fue horrible!")
+  function triggerCoyoteExplosionSlowAnimation() {
+    const existing = document.querySelector('.coyote-slow-overlay');
+    if (existing) existing.remove();
+
+    const overlay = document.createElement('div');
+    overlay.className = 'coyote-slow-overlay';
+    overlay.innerHTML = `
+      <div class="coyote-slow-card">
+        <div class="coyote-shout">¡FUE HORRIBLE... FUE HORRIBLEEE! 💣😵‍💫</div>
+        <img src="/images/coyote-exploded.svg" class="coyote-exploded-big-img" alt="Coyote Explotado">
+        <div class="dust-cloud" style="font-size: 1.8rem; margin-top: 4px;">💨💥🩹💫💥💨</div>
+      </div>
+    `;
+    document.body.appendChild(overlay);
+
+    setTimeout(() => {
+      if (overlay.parentNode) overlay.parentNode.removeChild(overlay);
+    }, 5500);
+
+    // Caravana lenta de emojis del Coyote, bombas, chispas y vendas cruzando lentamente toda la pantalla
+    const coyoteThematic = ['COYOTE_EXPLODED', '💣', '💥', '🩹', '💫', 'COYOTE_EXPLODED', '💣', '💥', '🩹', '😵‍💫', 'COYOTE_EXPLODED', '💣'];
+    coyoteThematic.forEach((em, idx) => {
+      setTimeout(() => createSlowScreenEmoji(em, idx, coyoteThematic.length), idx * 220);
+    });
   }
 
   // Activa la animación en pantalla cuando una ficha colocada hace pasar al siguiente jugador
@@ -2316,6 +2357,8 @@
       el.innerHTML = `<img src="/images/domino-psycho.svg" class="slow-psycho-domino-img" alt="Dominó Psicópata">`;
     } else if (emoji === 'DOMINO_SCARED') {
       el.innerHTML = `<img src="/images/domino-scared.svg" class="slow-scared-domino-img" alt="Dominó Aterrado">`;
+    } else if (emoji === 'COYOTE_EXPLODED') {
+      el.innerHTML = `<img src="/images/coyote-exploded.svg" class="slow-coyote-img" alt="Coyote Explotado">`;
     } else {
       el.textContent = emoji;
     }

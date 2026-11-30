@@ -522,9 +522,6 @@
         }
       }
     }, 7000);
-  } else if (!inviteParam) {
-    // Al abrir la aplicación, mostrar directamente la pantalla de Amigos y Solicitudes
-    openFriendsPanel(false);
   }
 
   // Prevenir cierres accidentales durante partidas activas y asegurar guardado
@@ -4533,5 +4530,13 @@
   // Inicialización de banner de aviso y sincronización push automática del número en el icono
   checkPushPromptBanner();
   setupWebPush(true).catch(() => {});
+
+  // Preparar y desplegar pantalla de Amigos al iniciar la app
+  const initialActive = getActiveSession();
+  if (!initialActive || initialActive.status !== 'playing') {
+    if (!roomParam || !inviteParam) {
+      openFriendsPanel(false);
+    }
+  }
 
 })();

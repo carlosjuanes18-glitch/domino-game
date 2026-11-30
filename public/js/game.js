@@ -497,6 +497,10 @@
       setupModal.classList.add('hidden');
       setupModal.style.display = 'none';
     }
+    if (friendsModal) {
+      friendsModal.classList.add('hidden');
+      friendsModal.style.display = 'none';
+    }
     const banner = document.getElementById('reconnectBanner');
     if (banner) {
       banner.textContent = `🔄 Recuperando tu partida en curso en ${savedActive.roomId}...`;
@@ -518,6 +522,9 @@
         }
       }
     }, 7000);
+  } else if (!inviteParam) {
+    // Al abrir la aplicación, mostrar directamente la pantalla de Amigos y Solicitudes
+    openFriendsPanel(false);
   }
 
   // Prevenir cierres accidentales durante partidas activas y asegurar guardado
@@ -3407,31 +3414,39 @@
 
   updateFriendLinkField();
 
+  function openFriendsPanel(playClick = false) {
+    if (playClick && window.soundManager) window.soundManager.playTileClick();
+    // Solicitar permiso de notificaciones para que aparezca el número en el icono al invitar
+    if ('Notification' in window && Notification.permission === 'default') {
+      setupWebPush(true).catch(() => {});
+    }
+    updateFriendLinkField();
+    if (friendsModal) {
+      friendsModal.classList.remove('hidden');
+      friendsModal.style.display = 'flex';
+    }
+    switchFriendsTab('myFriends');
+    syncSessionWithServer();
+  }
+
+  function closeFriendsPanel(playClick = false) {
+    if (playClick && window.soundManager) window.soundManager.playTileClick();
+    if (friendsModal) {
+      friendsModal.classList.add('hidden');
+      friendsModal.style.display = 'none';
+    }
+  }
+
   // Abrir y cerrar Panel de Amigos
   if (btnOpenFriends) {
     btnOpenFriends.addEventListener('click', () => {
-      window.soundManager.playTileClick();
-      // Solicitar permiso de notificaciones para que aparezca el número en el icono al invitar
-      if ('Notification' in window && Notification.permission === 'default') {
-        setupWebPush().catch(() => {});
-      }
-      updateFriendLinkField();
-      if (friendsModal) {
-        friendsModal.classList.remove('hidden');
-        friendsModal.style.display = 'flex';
-      }
-      switchFriendsTab('myFriends');
-      syncSessionWithServer();
+      openFriendsPanel(true);
     });
   }
 
   if (btnCloseFriends) {
     btnCloseFriends.addEventListener('click', () => {
-      window.soundManager.playTileClick();
-      if (friendsModal) {
-        friendsModal.classList.add('hidden');
-        friendsModal.style.display = 'none';
-      }
+      closeFriendsPanel(true);
     });
   }
 
@@ -3894,16 +3909,17 @@
     }
 
     if (btnInvite && btnText) {
+      // Siempre habilitado para que al tocarlo cierre la pantalla y proceda a la partida
+      btnInvite.disabled = false;
+      btnInvite.classList.remove('opacity-50', 'cursor-not-allowed');
+      btnInvite.classList.add('!bg-emerald-600', 'hover:!bg-emerald-500', 'shadow-[0_0_15px_rgba(16,185,129,0.5)]');
+
       if (count > 0) {
-        btnInvite.disabled = false;
-        btnInvite.classList.remove('opacity-50', 'cursor-not-allowed');
-        btnInvite.classList.add('!bg-emerald-600', 'hover:!bg-emerald-500', 'shadow-[0_0_15px_rgba(16,185,129,0.5)]');
         btnText.textContent = `Invitar a la Partida (${count} ${count === 1 ? 'amigo' : 'amigos'})`;
+      } else if (Array.isArray(myFriends) && myFriends.length > 0) {
+        btnText.textContent = `Invitar a la Partida (${myFriends.length === 1 ? myFriends[0].name : '1 a 3 amigos'})`;
       } else {
-        btnInvite.disabled = true;
-        btnInvite.classList.add('opacity-50', 'cursor-not-allowed');
-        btnInvite.classList.remove('!bg-emerald-600', 'hover:!bg-emerald-500', 'shadow-[0_0_15px_rgba(16,185,129,0.5)]');
-        btnText.textContent = 'Invitar a la Partida (Selecciona 1 a 3 amigos)';
+        btnText.textContent = 'Invitar a la Partida / Entrar a Jugar';
       }
     }
   }
@@ -4000,22 +4016,27 @@
   const btnInviteSelected = document.getElementById('btnInviteSelectedFriends');
   if (btnInviteSelected) {
     btnInviteSelected.addEventListener('click', () => {
-      if (selectedFriendIds.size === 0) {
-        showToast('⚠️ Marca la casilla de al menos 1 amigo para invitar.');
-        return;
-      }
-      if (selectedFriendIds.size > 3) {
-        showToast('⚠️ Solo puedes seleccionar de 1 a 3 amigos.');
-        return;
-      }
       window.soundManager.playTileClick();
 
+      // Si no marcó ninguna casilla explícitamente pero tiene amigos en la lista,
+      // seleccionamos automáticamente a sus amigos (hasta 3) para invitarlos directamente
+      if (selectedFriendIds.size === 0 && Array.isArray(myFriends) && myFriends.length > 0) {
+        myFriends.slice(0, 3).forEach(f => selectedFriendIds.add(f.id));
+      }
+
+      // Si seleccionó más de 3, recortar al máximo de 3
+      if (selectedFriendIds.size > 3) {
+        const arr = Array.from(selectedFriendIds).slice(0, 3);
+        selectedFriendIds.clear();
+        arr.forEach(id => selectedFriendIds.add(id));
+      }
+
       // Número deseado de jugadores según los amigos invitados:
-      // 1 amigo -> mesa de 2 jugadores
+      // 0 o 1 amigo -> mesa de 2 jugadores
       // 2 amigos -> mesa de 3 jugadores
       // 3 amigos -> mesa de 4 jugadores
       const selectedCount = selectedFriendIds.size;
-      const desiredPlayers = Math.min(4, Math.max(2, selectedCount + 1));
+      const desiredPlayers = Math.min(4, Math.max(2, selectedCount > 0 ? selectedCount + 1 : 2));
 
       let targetRoom = '';
       if (currentRoom && currentRoom.id && currentRoom.status === 'waiting') {
@@ -4046,18 +4067,20 @@
 
       // Enviar invitaciones a los amigos seleccionados
       const selectedNames = [];
-      selectedFriendIds.forEach(friendId => {
-        const friendObj = myFriends.find(f => f.id === friendId);
-        if (friendObj) selectedNames.push(friendObj.name);
+      if (selectedFriendIds.size > 0) {
+        selectedFriendIds.forEach(friendId => {
+          const friendObj = myFriends.find(f => f.id === friendId);
+          if (friendObj) selectedNames.push(friendObj.name);
 
-        socket.emit('send_game_invite', {
-          fromId: myPlayerId,
-          toId: friendId,
-          roomId: targetRoom
+          socket.emit('send_game_invite', {
+            fromId: myPlayerId,
+            toId: friendId,
+            roomId: targetRoom
+          });
         });
-      });
+      }
 
-      // Cerrar la ventana de amigos
+      // Cerrar la ventana de amigos de inmediato
       if (friendsModal) {
         friendsModal.classList.add('hidden');
         friendsModal.style.display = 'none';
@@ -4069,15 +4092,18 @@
         setupModal.style.display = 'none';
       }
 
-      // Si ya estábamos en el lobby de esta sala, actualizar visualmente
-      if (currentRoom && currentRoom.id === targetRoom && currentRoom.status === 'waiting') {
-        if (lobbyModal) {
-          lobbyModal.classList.remove('hidden');
-          lobbyModal.style.display = 'flex';
-        }
+      // Mostrar lobby de espera
+      if (lobbyModal) {
+        lobbyModal.classList.remove('hidden');
+        lobbyModal.style.display = 'flex';
       }
 
-      showToast(`🚀 Creando ${targetRoom} con ${desiredPlayers} jugadores e invitando a ${selectedNames.join(', ')}...`);
+      if (selectedNames.length > 0) {
+        showToast(`🚀 Creando ${targetRoom} con ${desiredPlayers} jugadores e invitando a ${selectedNames.join(', ')}...`);
+      } else {
+        showToast(`🚀 Creando ${targetRoom} con ${desiredPlayers} jugadores...`);
+      }
+
       selectedFriendIds.clear();
       renderFriendsList(myFriends);
     });
@@ -4496,7 +4522,13 @@
     if (splash && !splash.classList.contains('splash-hidden')) {
       splash.classList.add('splash-hidden');
     }
-  }, 2000);
+    const currentActive = getActiveSession();
+    if (!currentActive || currentActive.status !== 'playing') {
+      if (!roomParam || !inviteParam) {
+        openFriendsPanel(false);
+      }
+    }
+  }, 1200);
 
   // Inicialización de banner de aviso y sincronización push automática del número en el icono
   checkPushPromptBanner();

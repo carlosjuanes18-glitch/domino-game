@@ -1,4 +1,4 @@
-// Biblioteca de 16 Avatares Estilizados Neón
+// Biblioteca de 18 Avatares Estilizados Neón
 const AVATARS = {
   avatar_1: {
     id: 'avatar_1',
@@ -127,6 +127,22 @@ const AVATARS = {
     color: '#38bdf8',
     img: '/images/avatars/avatar_16.png',
     svg: '<img src="/images/avatars/avatar_16.png" alt="Astronauta" class="w-full h-full object-cover rounded-full" />'
+  },
+  avatar_17: {
+    id: 'avatar_17',
+    name: 'Chun-Li',
+    gender: 'f',
+    color: '#06b6d4',
+    img: '/images/avatars/avatar_17.png',
+    svg: '<img src="/images/avatars/avatar_17.png" alt="Chun-Li" class="w-full h-full object-cover rounded-full" />'
+  },
+  avatar_18: {
+    id: 'avatar_18',
+    name: 'Sonya Blade',
+    gender: 'f',
+    color: '#10b981',
+    img: '/images/avatars/avatar_18.png',
+    svg: '<img src="/images/avatars/avatar_18.png" alt="Sonya Blade" class="w-full h-full object-cover rounded-full" />'
   }
 };
 

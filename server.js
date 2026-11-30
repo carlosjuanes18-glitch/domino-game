@@ -1087,6 +1087,8 @@ io.on('connection', (socket) => {
     if (!sender) return socket.emit('game_invite_result', { ok: false, error: 'Usuario remitente no encontrado' });
 
     let targetRoomId = (roomId || 'MESA-1').toUpperCase().trim();
+    currentRoomId = targetRoomId;
+    socket.join(targetRoomId);
     let room = rooms.get(targetRoomId);
     if (!room) {
       room = createInitialRoom(targetRoomId, socket.id);
@@ -2014,6 +2016,21 @@ io.on('connection', (socket) => {
     }
     socketToPlayerId.delete(socket.id);
 
+    // Invalidar proactivamente invitaciones si el anfitrión en sala de espera se desconecta
+    rooms.forEach(r => {
+      if (r.status === 'waiting') {
+        const pl = r.players.find(p => p.socketId === socket.id || (pId && p.playerId === pId));
+        if (pl) {
+          pl.isDisconnected = true;
+          pl.disconnectedAt = Date.now();
+          pl.socketId = null;
+          storage.expireInvitationsFromSender(pl.playerId || pId, r.id);
+          broadcastRoom(r);
+          storage.saveRoomsToDisk(rooms);
+        }
+      }
+    });
+
     if (!currentRoomId) return;
     const room = rooms.get(currentRoomId);
     if (!room) return;
@@ -2026,7 +2043,9 @@ io.on('connection', (socket) => {
     player.socketId = null;
 
     if (room.status === 'waiting') {
-      // En sala de espera: conservar asiento
+      if (player.playerId || pId) {
+        storage.expireInvitationsFromSender(player.playerId || pId, room.id);
+      }
       broadcastRoom(room);
       storage.saveRoomsToDisk(rooms);
     } else if (room.status === 'playing') {

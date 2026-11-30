@@ -7,22 +7,22 @@
     content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
   <title>Dominó Clásico - Modalidad Bloqueo 4P</title>
   <!-- PWA & Mobile Web App Meta Tags -->
-  <link rel="manifest" href="/manifest.json?v=54.0">
+  <link rel="manifest" href="/manifest.json?v=55.0">
   <meta name="theme-color" content="#030e07">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Dominó">
-  <link rel="apple-touch-icon" sizes="180x180" href="/images/apple-touch-icon.png?v=54.0">
-  <link rel="icon" type="image/png" sizes="192x192" href="/images/icon-192.png?v=54.0">
-  <link rel="icon" type="image/png" sizes="512x512" href="/images/icon-512.png?v=54.0">
-  <link rel="icon" type="image/x-icon" href="/favicon.ico?v=54.0">
-  <link rel="shortcut icon" href="/favicon.ico?v=54.0">
+  <link rel="apple-touch-icon" sizes="180x180" href="/images/apple-touch-icon.png?v=55.0">
+  <link rel="icon" type="image/png" sizes="192x192" href="/images/icon-192.png?v=55.0">
+  <link rel="icon" type="image/png" sizes="512x512" href="/images/icon-512.png?v=55.0">
+  <link rel="icon" type="image/x-icon" href="/favicon.ico?v=55.0">
+  <link rel="shortcut icon" href="/favicon.ico?v=55.0">
   <!-- Tailwind CSS CDN para diseño responsivo ágil -->
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- Socket.io -->
   <script src="/socket.io/socket.io.js"></script>
   <!-- Estilos personalizados -->
-  <link rel="stylesheet" href="/css/style.css?v=54.0">
+  <link rel="stylesheet" href="/css/style.css?v=55.0">
 </head>
 
 <body>
@@ -230,18 +230,58 @@
 
       <!-- Drawer de Emojis y Frases Rápidas -->
       <div id="emojiDrawer" class="emoji-drawer hidden">
-        <button class="emoji-btn" data-emoji="😂" title="Risas">😂</button>
-        <button class="emoji-btn" data-emoji="💣" title="Bomba clásica (Bomba de Tiempo)">💣</button>
+        <!-- Sección de Stickers Meme -->
+        <div class="col-span-4 flex items-center justify-between py-1 px-1 text-[10.5px] font-black uppercase text-amber-300 tracking-wider border-b border-slate-700/60">
+          <span>🌟 Stickers</span>
+          <span class="text-[9px] text-slate-400 font-semibold lowercase">toca para enviar</span>
+        </div>
         <button
-          class="emoji-btn flex items-center justify-center !p-1 bg-slate-800/80 hover:bg-red-950/80 rounded-xl border border-red-500/40"
+          class="emoji-btn flex items-center justify-center !p-1 bg-slate-800/90 hover:bg-emerald-950/90 rounded-xl border border-emerald-500/40 transition hover:scale-105"
+          data-emoji="STICKER_RAPTOR" title="Dinosaurio Pensando (Philosoraptor)">
+          <img src="/images/stickers/raptor.png?v=55.0" class="w-8 h-8 object-contain" alt="Dinosaurio">
+        </button>
+        <button
+          class="emoji-btn flex items-center justify-center !p-1 bg-slate-800/90 hover:bg-amber-950/90 rounded-xl border border-amber-500/40 transition hover:scale-105"
+          data-emoji="STICKER_MORTY" title="Morty Asustado Corriendo">
+          <img src="/images/stickers/morty.png?v=55.0" class="w-8 h-8 object-contain" alt="Morty">
+        </button>
+        <button
+          class="emoji-btn flex items-center justify-center !p-1 bg-slate-800/90 hover:bg-rose-950/90 rounded-xl border border-rose-500/40 transition hover:scale-105"
+          data-emoji="STICKER_WOMAN" title="Mujer Gritando al Gato">
+          <img src="/images/stickers/woman-yelling.png?v=55.0" class="w-8 h-8 object-contain" alt="Mujer Gritando">
+        </button>
+        <button
+          class="emoji-btn flex items-center justify-center !p-1 bg-slate-800/90 hover:bg-indigo-950/90 rounded-xl border border-indigo-500/40 transition hover:scale-105"
+          data-emoji="STICKER_LEO" title="Leonardo DiCaprio Brindis Gatsby">
+          <img src="/images/stickers/dicaprio.png?v=55.0" class="w-8 h-8 object-contain" alt="Leonardo DiCaprio">
+        </button>
+        <button
+          class="emoji-btn flex items-center justify-center !p-1 bg-slate-800/90 hover:bg-pink-950/90 rounded-xl border border-pink-500/40 transition hover:scale-105"
+          data-emoji="STICKER_GIRL" title="Niña Confundida Despreocupada">
+          <img src="/images/stickers/girl-confused.png?v=55.0" class="w-8 h-8 object-contain" alt="Niña Confundida">
+        </button>
+        <button
+          class="emoji-btn flex items-center justify-center !p-1 bg-slate-800/90 hover:bg-red-950/90 rounded-xl border border-red-500/40 transition hover:scale-105"
+          data-emoji="STICKER_JOKER" title="Joker Burla">
+          <img src="/images/stickers/joker.png?v=55.0" class="w-8 h-8 object-contain" alt="Joker">
+        </button>
+        <button
+          class="emoji-btn flex items-center justify-center !p-1 bg-slate-800/80 hover:bg-red-950/80 rounded-xl border border-red-500/40 transition hover:scale-105"
           data-emoji="DOMINO_PSYCHO" title="¡Dominó Psicópata con Cuchillo!">
           <img src="/images/domino-psycho.svg" class="w-7 h-7 object-contain" alt="Dominó Psicópata">
         </button>
         <button
-          class="emoji-btn flex items-center justify-center !p-1 bg-slate-800/80 hover:bg-amber-950/80 rounded-xl border border-amber-500/40"
+          class="emoji-btn flex items-center justify-center !p-1 bg-slate-800/80 hover:bg-amber-950/80 rounded-xl border border-amber-500/40 transition hover:scale-105"
           data-emoji="COYOTE_EXPLODED" title="¡Coyote Explotado! (Fue horrible...)">
-          <img src="/images/coyote-exploded.png?v=51.0" class="w-8 h-8 rounded-lg object-contain" alt="Coyote Explotado" onerror="this.onerror=null; this.src='/images/coyote-exploded.svg?v=51.0'">
+          <img src="/images/coyote-exploded.png?v=55.0" class="w-8 h-8 rounded-lg object-contain" alt="Coyote Explotado" onerror="this.onerror=null; this.src='/images/coyote-exploded.svg?v=55.0'">
         </button>
+
+        <!-- Emojis Clásicos -->
+        <div class="col-span-4 flex items-center gap-1.5 pt-2 pb-0.5 px-1 text-[10px] font-black uppercase text-emerald-400 tracking-wider border-t border-slate-700/60">
+          <span>😀 Emojis Clásicos</span>
+        </div>
+        <button class="emoji-btn" data-emoji="😂" title="Risas">😂</button>
+        <button class="emoji-btn" data-emoji="💣" title="Bomba clásica (Bomba de Tiempo)">💣</button>
         <button class="emoji-btn" data-emoji="😡" title="Muy Enojado">😡</button>
         <button class="emoji-btn" data-emoji="🤬" title="Furioso">🤬</button>
         <button class="emoji-btn" data-emoji="😱" title="Desesperación">😱</button>
@@ -1297,10 +1337,10 @@
   </div>
 
   <!-- Scripts -->
-  <script src="/js/avatars.js?v=54.0"></script>
-  <script src="/js/audio.js?v=54.0"></script>
-  <script src="/js/domino-renderer.js?v=54.0"></script>
-  <script src="/js/game.js?v=54.0"></script>
+  <script src="/js/avatars.js?v=55.0"></script>
+  <script src="/js/audio.js?v=55.0"></script>
+  <script src="/js/domino-renderer.js?v=55.0"></script>
+  <script src="/js/game.js?v=55.0"></script>
 </body>
 
 </html>

@@ -2091,6 +2091,21 @@
         } else if (emoji === 'DOMINO_PSYCHO') {
           window.soundManager.playPsychosis();
           triggerPsychoChaseAnimation();
+        } else if (emoji === 'STICKER_MORTY') {
+          window.soundManager.playScream();
+          triggerFloatingReaction(mySeat !== null ? mySeat : 0, emoji);
+        } else if (emoji === 'STICKER_WOMAN') {
+          window.soundManager.playAngry();
+          triggerFloatingReaction(mySeat !== null ? mySeat : 0, emoji);
+        } else if (emoji === 'STICKER_LEO') {
+          window.soundManager.playChampions();
+          triggerFloatingReaction(mySeat !== null ? mySeat : 0, emoji);
+        } else if (emoji === 'STICKER_GIRL') {
+          window.soundManager.playFailureTrumpet();
+          triggerFloatingReaction(mySeat !== null ? mySeat : 0, emoji);
+        } else if (emoji === 'STICKER_JOKER') {
+          window.soundManager.playLaughter();
+          triggerFloatingReaction(mySeat !== null ? mySeat : 0, emoji);
         } else {
           triggerFloatingReaction(mySeat !== null ? mySeat : 0, emoji);
         }
@@ -2127,6 +2142,18 @@
       // Coyote del Correcaminos Explotado -> Audio de El Lonje Moco
       window.soundManager.playLonjeMoco();
       triggerCoyoteExplosionSlowAnimation();
+    } else if (data.emoji === 'STICKER_MORTY') {
+      window.soundManager.playScream();
+    } else if (data.emoji === 'STICKER_WOMAN') {
+      window.soundManager.playAngry();
+    } else if (data.emoji === 'STICKER_LEO') {
+      window.soundManager.playChampions();
+    } else if (data.emoji === 'STICKER_GIRL') {
+      window.soundManager.playFailureTrumpet();
+    } else if (data.emoji === 'STICKER_JOKER') {
+      window.soundManager.playLaughter();
+    } else if (data.emoji === 'STICKER_RAPTOR') {
+      window.soundManager.playPop();
     } else if (data.emoji === '😂') {
       window.soundManager.playLaughter();
     } else if (data.emoji === '😱' || data.emoji === '💀') {
@@ -2171,10 +2198,18 @@
       // Mostrar globito de reacción sobre el avatar del jugador que reaccionó
       const miniBubble = document.createElement('div');
       miniBubble.className = 'avatar-reaction-bubble';
-      if (content === 'DOMINO_PSYCHO') {
-        miniBubble.innerHTML = `<img src="/images/domino-psycho.svg?v=51.0" class="w-8 h-8 inline-block object-contain" alt="Dominó Psicópata">`;
-      } else if (content === 'COYOTE_EXPLODED') {
-        miniBubble.innerHTML = `<img src="/images/coyote-exploded.png?v=51.0" class="w-10 h-10 inline-block rounded-lg object-contain" alt="Coyote Explotado" onerror="this.onerror=null; this.src='/images/coyote-exploded.svg?v=51.0'">`;
+      const STICKER_BUBBLE_MAP = {
+        DOMINO_PSYCHO: '<img src="/images/domino-psycho.svg?v=55.0" class="w-8 h-8 inline-block object-contain" alt="Dominó Psicópata">',
+        COYOTE_EXPLODED: '<img src="/images/coyote-exploded.png?v=55.0" class="w-10 h-10 inline-block rounded-lg object-contain" alt="Coyote Explotado" onerror="this.onerror=null; this.src=\'/images/coyote-exploded.svg?v=55.0\'">',
+        STICKER_RAPTOR: '<img src="/images/stickers/raptor.png?v=55.0" class="w-10 h-10 inline-block object-contain drop-shadow" alt="Dinosaurio">',
+        STICKER_MORTY: '<img src="/images/stickers/morty.png?v=55.0" class="w-10 h-10 inline-block object-contain drop-shadow" alt="Morty">',
+        STICKER_WOMAN: '<img src="/images/stickers/woman-yelling.png?v=55.0" class="w-10 h-10 inline-block object-contain drop-shadow" alt="Mujer Gritando">',
+        STICKER_LEO: '<img src="/images/stickers/dicaprio.png?v=55.0" class="w-10 h-10 inline-block object-contain drop-shadow" alt="Leonardo DiCaprio">',
+        STICKER_GIRL: '<img src="/images/stickers/girl-confused.png?v=55.0" class="w-10 h-10 inline-block object-contain drop-shadow" alt="Niña Confundida">',
+        STICKER_JOKER: '<img src="/images/stickers/joker.png?v=55.0" class="w-10 h-10 inline-block object-contain drop-shadow" alt="Joker">'
+      };
+      if (STICKER_BUBBLE_MAP[content]) {
+        miniBubble.innerHTML = STICKER_BUBBLE_MAP[content];
       } else {
         miniBubble.textContent = content;
       }
@@ -2185,7 +2220,7 @@
     }
 
     // Detectar si es un emoji individual o una frase de texto
-    const isSingleEmoji = (content.length <= 4 && !content.includes(' ')) || content === 'DOMINO_PSYCHO' || content === 'DOMINO_SCARED' || content === 'COYOTE_EXPLODED';
+    const isSingleEmoji = (content.length <= 4 && !content.includes(' ')) || (typeof content === 'string' && content.startsWith('STICKER_')) || content === 'DOMINO_PSYCHO' || content === 'DOMINO_SCARED' || content === 'COYOTE_EXPLODED';
 
     if (isSingleEmoji) {
       if (content === 'DOMINO_PSYCHO' || content === 'DOMINO_SCARED') {
@@ -2417,12 +2452,20 @@
   function createSlowScreenEmoji(emoji, index, total) {
     const el = document.createElement('div');
     el.className = 'slow-screen-emoji';
-    if (emoji === 'DOMINO_PSYCHO') {
-      el.innerHTML = `<img src="/images/domino-psycho.svg?v=51.0" class="slow-psycho-domino-img" alt="Dominó Psicópata">`;
-    } else if (emoji === 'DOMINO_SCARED') {
-      el.innerHTML = `<img src="/images/domino-scared.svg?v=51.0" class="slow-scared-domino-img" alt="Dominó Aterrado">`;
-    } else if (emoji === 'COYOTE_EXPLODED') {
-      el.innerHTML = `<img src="/images/coyote-exploded.png?v=51.0" class="slow-coyote-img" alt="Coyote Explotado" onerror="this.onerror=null; this.src='/images/coyote-exploded.svg?v=51.0'">`;
+    const STICKER_SLOW_MAP = {
+      DOMINO_PSYCHO: '<img src="/images/domino-psycho.svg?v=55.0" class="slow-psycho-domino-img" alt="Dominó Psicópata">',
+      DOMINO_SCARED: '<img src="/images/domino-scared.svg?v=55.0" class="slow-scared-domino-img" alt="Dominó Aterrado">',
+      COYOTE_EXPLODED: '<img src="/images/coyote-exploded.png?v=55.0" class="slow-coyote-img" alt="Coyote Explotado" onerror="this.onerror=null; this.src=\'/images/coyote-exploded.svg?v=55.0\'">',
+      STICKER_RAPTOR: '<img src="/images/stickers/raptor.png?v=55.0" class="w-16 h-16 sm:w-20 sm:h-20 object-contain drop-shadow-2xl" alt="Dinosaurio">',
+      STICKER_MORTY: '<img src="/images/stickers/morty.png?v=55.0" class="w-16 h-16 sm:w-20 sm:h-20 object-contain drop-shadow-2xl" alt="Morty">',
+      STICKER_WOMAN: '<img src="/images/stickers/woman-yelling.png?v=55.0" class="w-16 h-16 sm:w-20 sm:h-20 object-contain drop-shadow-2xl" alt="Mujer Gritando">',
+      STICKER_LEO: '<img src="/images/stickers/dicaprio.png?v=55.0" class="w-16 h-16 sm:w-20 sm:h-20 object-contain drop-shadow-2xl" alt="Leonardo DiCaprio">',
+      STICKER_GIRL: '<img src="/images/stickers/girl-confused.png?v=55.0" class="w-16 h-16 sm:w-20 sm:h-20 object-contain drop-shadow-2xl" alt="Niña Confundida">',
+      STICKER_JOKER: '<img src="/images/stickers/joker.png?v=55.0" class="w-16 h-16 sm:w-20 sm:h-20 object-contain drop-shadow-2xl" alt="Joker">'
+    };
+
+    if (STICKER_SLOW_MAP[emoji]) {
+      el.innerHTML = STICKER_SLOW_MAP[emoji];
     } else {
       el.textContent = emoji;
     }

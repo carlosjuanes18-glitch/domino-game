@@ -783,10 +783,14 @@
     `;
   }
 
-  // Botón: Salir y cerrar la aplicación desde la Sala de Espera
+  // Botón: Salir y cerrar la aplicación desde la Sala de Espera y Menú Principal
   const btnLobbyExitApp = document.getElementById('btnLobbyExitApp');
   if (btnLobbyExitApp) {
     btnLobbyExitApp.addEventListener('click', exitAndCloseApplication);
+  }
+  const btnExitGame = document.getElementById('btnExitGame');
+  if (btnExitGame) {
+    btnExitGame.addEventListener('click', exitAndCloseApplication);
   }
 
   // Botón Copiar Enlace de Invitación

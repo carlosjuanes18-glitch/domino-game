@@ -1,5 +1,5 @@
 // Service Worker para Dominó Clásico - Web Push & PWA
-const CACHE_NAME = 'domino-cache-v55.0';
+const CACHE_NAME = 'domino-cache-v56.0';
 const STATIC_ASSETS = [
   '/',
   '/index.html',

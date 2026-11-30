@@ -2098,7 +2098,7 @@
           window.soundManager.playAngry();
           triggerFloatingReaction(mySeat !== null ? mySeat : 0, emoji);
         } else if (emoji === 'STICKER_LEO') {
-          window.soundManager.playChampions();
+          window.soundManager.playChampionsForSticker();
           triggerFloatingReaction(mySeat !== null ? mySeat : 0, emoji);
         } else if (emoji === 'STICKER_GIRL') {
           window.soundManager.playFailureTrumpet();
@@ -2147,7 +2147,7 @@
     } else if (data.emoji === 'STICKER_WOMAN') {
       window.soundManager.playAngry();
     } else if (data.emoji === 'STICKER_LEO') {
-      window.soundManager.playChampions();
+      window.soundManager.playChampionsForSticker();
     } else if (data.emoji === 'STICKER_GIRL') {
       window.soundManager.playFailureTrumpet();
     } else if (data.emoji === 'STICKER_JOKER') {

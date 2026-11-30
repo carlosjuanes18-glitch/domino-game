@@ -39,6 +39,7 @@ class SoundManager {
     this.bgmInterrupted = false;
     this.bgmInterruptionTimeout = null;
     this.isChampionsExclusive = false;
+    this.championsEndTimeout = null;
     this.isBombExclusive = false;
     this.bombEndTimeout = null;
 
@@ -286,6 +287,10 @@ class SoundManager {
   // Canción de Queen - We Are The Champions para la pantalla de Balance Final (EXCLUSIVA)
   playChampions() {
     this.isChampionsExclusive = true;
+    if (this.championsEndTimeout) {
+      clearTimeout(this.championsEndTimeout);
+      this.championsEndTimeout = null;
+    }
     // Detener por completo y reiniciar cualquier música de fondo de Mario
     this.stopBgm(true);
 
@@ -306,16 +311,111 @@ class SoundManager {
     this.playAudio('champions', 0.95);
   }
 
-  // Detener la canción de Champions al cerrar la pantalla de Balance Final
-  stopChampions() {
+  // Reproducir We Are The Champions para el sticker de Leonardo DiCaprio como intervención temporal en la partida
+  playChampionsForSticker() {
+    // Si ya está sonando en pantalla de balance final, no intervenir
+    const fbModal = document.getElementById('finalBalanceModal');
+    if (fbModal && !fbModal.classList.contains('hidden') && fbModal.style.display !== 'none') {
+      return;
+    }
+
+    const wasPlaying = this.bgmDesired && !this.bgm.paused;
+    this.isChampionsExclusive = true;
+    this.pauseBgmForIntervention();
+
+    // Pausar y silenciar cualquier otro efecto de sonido para que solo se escuche Queen
+    Object.keys(this.audioFiles).forEach(key => {
+      if (key !== 'champions') {
+        const s = this.audioFiles[key];
+        if (s) {
+          try {
+            s.pause();
+            s.currentTime = 0;
+          } catch (e) { }
+        }
+      }
+    });
+
+    const championsSound = this.audioFiles['champions'];
+    if (!championsSound) return;
+
+    if (this.championsEndTimeout) {
+      clearTimeout(this.championsEndTimeout);
+      this.championsEndTimeout = null;
+    }
+
+    const onChampionsEnded = () => {
+      if (this.championsEndTimeout) {
+        clearTimeout(this.championsEndTimeout);
+        this.championsEndTimeout = null;
+      }
+      this.isChampionsExclusive = false;
+      this.bgmInterrupted = false;
+
+      // Reanudar la música de fondo de Mario Bros continuando exactamente desde donde se pausó
+      const inFinal = fbModal && !fbModal.classList.contains('hidden') && fbModal.style.display !== 'none';
+      if (!inFinal && (wasPlaying || this.bgmDesired) && !this.muted) {
+        this.bgmDesired = true;
+        this.init();
+        try {
+          const p = this.bgm.play();
+          if (p !== undefined) p.catch(() => {});
+        } catch (e) {}
+      }
+    };
+
+    championsSound.onended = onChampionsEnded;
+
+    // Failsafe por si onended del navegador no se dispara
+    const durSec = (championsSound.duration && !isNaN(championsSound.duration) && championsSound.duration > 0)
+      ? championsSound.duration
+      : 185;
+    this.championsEndTimeout = setTimeout(() => {
+      if (this.isChampionsExclusive) {
+        onChampionsEnded();
+      }
+    }, (durSec + 0.5) * 1000);
+
+    if (this.muted) return;
+    this.init();
+    try {
+      championsSound.pause();
+      championsSound.currentTime = 0;
+      championsSound.volume = 0.95;
+      const p = championsSound.play();
+      if (p !== undefined) p.catch(() => {});
+    } catch (e) {
+      console.warn('Champions sticker play error:', e);
+    }
+  }
+
+  // Detener la canción de Champions al cerrar la pantalla de Balance Final o reiniciar sesión
+  stopChampions(resumeBgmIfNeeded = false) {
     this.isChampionsExclusive = false;
+    if (this.championsEndTimeout) {
+      clearTimeout(this.championsEndTimeout);
+      this.championsEndTimeout = null;
+    }
     const sound = this.audioFiles['champions'];
     if (sound) {
+      sound.onended = null;
       try {
         sound.pause();
         sound.currentTime = 0;
       } catch (e) {
         console.warn(e);
+      }
+    }
+    if (resumeBgmIfNeeded) {
+      const fbModal = document.getElementById('finalBalanceModal');
+      const inFinal = fbModal && !fbModal.classList.contains('hidden') && fbModal.style.display !== 'none';
+      if (!inFinal && this.bgmDesired && !this.muted) {
+        this.bgmInterrupted = false;
+        this.init();
+        try {
+          const p = this.bgm.play();
+          if (p !== undefined) p.catch(() => {});
+        } catch (e) {}
       }
     }
   }

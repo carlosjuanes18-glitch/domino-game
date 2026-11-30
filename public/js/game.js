@@ -105,6 +105,10 @@
     if (!socket.connected) {
       socket.connect();
     }
+    // Sincronizar silenciosamente suscripción Web Push si el usuario ya otorgó permiso
+    if (typeof setupWebPush === 'function') {
+      setupWebPush(true).catch(() => {});
+    }
     const pName = document.getElementById('inputPlayerName')?.value?.trim() || localStorage.getItem('domino_player_name') || 'Jugador';
     const pAvatar = (typeof selectedAvatar !== 'undefined' && selectedAvatar) ? selectedAvatar : (localStorage.getItem('domino_selected_avatar') || 'avatar_1');
 
@@ -3543,46 +3547,102 @@
   if (btnTogglePushNotifications) {
     btnTogglePushNotifications.addEventListener('click', async () => {
       window.soundManager.playTileClick();
-      await setupWebPush();
+      await setupWebPush(false);
     });
   }
 
-  async function setupWebPush() {
-    if (!('serviceWorker' in navigator) || !('PushManager' in window)) {
-      alert('Tu navegador no admite Web Push. Puedes agregar el juego como aplicación a tu pantalla de inicio.');
+  // Banner en lobby para activar avisos en el icono si están pendientes
+  const pushPromptBanner = document.getElementById('pushPromptBanner');
+  const btnEnablePushBanner = document.getElementById('btnEnablePushBanner');
+
+  function checkPushPromptBanner() {
+    if (!pushPromptBanner) return;
+    if ('Notification' in window && Notification.permission === 'default') {
+      pushPromptBanner.classList.remove('hidden');
+    } else {
+      pushPromptBanner.classList.add('hidden');
+    }
+  }
+
+  function hidePushPromptBanner() {
+    if (pushPromptBanner) pushPromptBanner.classList.add('hidden');
+  }
+
+  if (btnEnablePushBanner) {
+    btnEnablePushBanner.addEventListener('click', async () => {
+      window.soundManager.playTileClick();
+      await setupWebPush(false);
+    });
+  }
+
+  async function setupWebPush(silent = false) {
+    if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) {
+      if (!silent) alert('Tu navegador no admite Web Push. Puedes agregar el juego como aplicación a tu pantalla de inicio.');
       return;
     }
     try {
-      const permission = await Notification.requestPermission();
+      let permission = Notification.permission;
+      if (permission === 'default') {
+        if (silent) {
+          checkPushPromptBanner();
+          return;
+        }
+        permission = await Notification.requestPermission();
+      }
+
       if (permission !== 'granted') {
-        showToast('⚠️ Permiso de notificaciones no concedido.');
+        if (!silent) showToast('⚠️ Permiso de notificaciones no concedido.');
+        checkPushPromptBanner();
         return;
       }
+
+      hidePushPromptBanner();
+
       const reg = await navigator.serviceWorker.ready;
       const resp = await fetch('/api/vapid-key');
       const { publicKey } = await resp.json();
       if (!publicKey) throw new Error('No se pudo obtener la clave VAPID');
 
       const convertedVapidKey = urlBase64ToUint8Array(publicKey);
-      const subscription = await reg.pushManager.subscribe({
-        userVisibleOnly: true,
-        applicationServerKey: convertedVapidKey
-      });
+      let subscription = await reg.pushManager.getSubscription();
 
-      await fetch('/api/push/subscribe', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ playerId: myPlayerId, subscription })
-      });
+      if (!subscription) {
+        try {
+          subscription = await reg.pushManager.subscribe({
+            userVisibleOnly: true,
+            applicationServerKey: convertedVapidKey
+          });
+        } catch (subErr) {
+          console.warn('[Push] Error al suscribir directo, reintentando con reset:', subErr);
+          const oldSub = await reg.pushManager.getSubscription();
+          if (oldSub) await oldSub.unsubscribe().catch(() => {});
+          subscription = await reg.pushManager.subscribe({
+            userVisibleOnly: true,
+            applicationServerKey: convertedVapidKey
+          });
+        }
+      }
+
+      if (subscription && myPlayerId) {
+        await fetch('/api/push/subscribe', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ playerId: myPlayerId, subscription })
+        });
+      }
 
       const pushStatusText = document.getElementById('pushStatusText');
       const pushIcon = document.getElementById('pushIcon');
       if (pushStatusText) pushStatusText.textContent = 'Avisos de partidas activados';
       if (pushIcon) pushIcon.textContent = '✅';
-      showToast('🔔 ¡Avisos activados! Te avisaremos cuando te inviten.');
+      if (!silent) {
+        showToast('🔔 ¡Avisos activados! Te avisaremos con el número en el icono.');
+      }
     } catch (err) {
       console.error('Error configurando Web Push:', err);
-      showToast('Error activando avisos: ' + (err.message || 'desconocido'));
+      if (!silent) {
+        showToast('Error activando avisos: ' + (err.message || 'desconocido'));
+      }
     }
   }
 
@@ -3696,15 +3756,20 @@
       document.title = 'Dominó Clásico Bloqueo';
     }
 
-    // 3. Modificación visual del Favicon con globito rojo y número en vivo
+    // 3. Modificación visual de todos los favicons/iconos con globito rojo y número en vivo
     try {
-      const favicon = document.querySelector("link[rel*='icon']");
-      if (!favicon) return;
+      const iconLinks = document.querySelectorAll("link[rel*='icon']");
+      if (!iconLinks || iconLinks.length === 0) return;
       if (!originalFaviconUrl) {
-        originalFaviconUrl = favicon.href;
+        originalFaviconUrl = '/images/icon-192.png';
       }
       if (count <= 0) {
-        favicon.href = originalFaviconUrl;
+        iconLinks.forEach(link => {
+          if (link.getAttribute('sizes') === '192x192') link.href = '/images/icon-192.png';
+          else if (link.getAttribute('sizes') === '512x512') link.href = '/images/icon-512.png';
+          else if (link.getAttribute('rel') === 'apple-touch-icon') link.href = '/images/apple-touch-icon.png';
+          else link.href = '/favicon.ico';
+        });
         return;
       }
 
@@ -3718,7 +3783,7 @@
           const ctx = canvas.getContext('2d');
           ctx.drawImage(img, 0, 0, 64, 64);
 
-          // Círculo rojo de notificación
+          // Círculo rojo de notificación estilo insignia móvil
           ctx.beginPath();
           ctx.arc(46, 18, 16, 0, 2 * Math.PI);
           ctx.fillStyle = '#e11d48';
@@ -3727,14 +3792,17 @@
           ctx.strokeStyle = '#ffffff';
           ctx.stroke();
 
-          // Número blanco
+          // Número blanco dentro del círculo
           ctx.fillStyle = '#ffffff';
           ctx.font = 'bold 20px system-ui, -apple-system, sans-serif';
           ctx.textAlign = 'center';
           ctx.textBaseline = 'middle';
           ctx.fillText(count > 9 ? '9+' : String(count), 46, 19);
 
-          favicon.href = canvas.toDataURL('image/png');
+          const badgeDataUrl = canvas.toDataURL('image/png');
+          iconLinks.forEach(link => {
+            link.href = badgeDataUrl;
+          });
         } catch (e) {}
       };
       img.src = originalFaviconUrl;
@@ -3745,6 +3813,7 @@
   function showSystemNotification(title, body, url = '/') {
     if (!('Notification' in window)) return;
     if (Notification.permission === 'granted') {
+      const uniqueTag = 'domino-invite-' + Date.now();
       if ('serviceWorker' in navigator) {
         navigator.serviceWorker.ready.then(reg => {
           reg.showNotification(title, {
@@ -3752,9 +3821,13 @@
             icon: '/images/icon-192.png',
             badge: '/images/favicon.png',
             vibrate: [200, 100, 200],
-            tag: 'domino-invitation',
+            tag: uniqueTag,
             renotify: true,
-            data: { url: url }
+            requireInteraction: true,
+            data: { url: url },
+            actions: [
+              { action: 'open', title: '🎮 Entrar a Jugar' }
+            ]
           }).catch(() => {});
         }).catch(() => {});
       } else {
@@ -4424,5 +4497,9 @@
       splash.classList.add('splash-hidden');
     }
   }, 2000);
+
+  // Inicialización de banner de aviso y sincronización push automática del número en el icono
+  checkPushPromptBanner();
+  setupWebPush(true).catch(() => {});
 
 })();

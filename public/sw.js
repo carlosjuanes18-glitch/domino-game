@@ -86,7 +86,8 @@ self.addEventListener('push', (event) => {
   let data = {
     title: '🀫 ¡Invitación a jugar Dominó!',
     body: 'Un amigo te ha invitado a una partida de Dominó.',
-    data: { url: '/' }
+    data: { url: '/' },
+    badge: 1
   };
 
   if (event.data) {
@@ -97,27 +98,31 @@ self.addEventListener('push', (event) => {
     }
   }
 
+  const badgeCount = (typeof data.badge === 'number') ? data.badge : 1;
+  const uniqueTag = (data.data && (data.data.inviteId || data.data.roomId))
+    ? `domino-invite-${data.data.inviteId || data.data.roomId}-${Date.now()}`
+    : `domino-invite-${Date.now()}`;
+
   const options = {
     body: data.body,
     icon: '/images/icon-192.png',
     badge: '/images/favicon.png',
     vibrate: [200, 100, 200],
     data: data.data || { url: '/' },
+    tag: uniqueTag,
+    renotify: true,
+    requireInteraction: true,
     actions: [
       { action: 'open', title: '🎮 Entrar a Jugar' }
-    ],
-    tag: 'game-invitation'
+    ]
   };
 
-  // Actualizar el número de badge en el icono de la aplicación en la pantalla del celular / escritorio
-  if ('setAppBadge' in self.navigator) {
-    const badgeNum = (data && typeof data.badge === 'number') ? data.badge : 1;
-    self.navigator.setAppBadge(badgeNum).catch(() => {});
-  }
+  const showNotificationPromise = self.registration.showNotification(data.title, options);
+  const badgePromise = ('setAppBadge' in self.navigator)
+    ? self.navigator.setAppBadge(badgeCount).catch(() => {})
+    : Promise.resolve();
 
-  event.waitUntil(
-    self.registration.showNotification(data.title, options)
-  );
+  event.waitUntil(Promise.all([showNotificationPromise, badgePromise]));
 });
 
 // Al tocar la notificación: abrir el juego en la sala invitada

@@ -441,6 +441,7 @@ function respondInvitation(inviteId, playerId, action) {
 // ----------------- Web Push Subscriptions -----------------
 function savePushSubscription(playerId, subscription) {
   if (!playerId || !subscription || !subscription.endpoint) return;
+  if (!db.pushSubscriptions) db.pushSubscriptions = {};
   if (!db.pushSubscriptions[playerId]) {
     db.pushSubscriptions[playerId] = [];
   }
@@ -448,13 +449,23 @@ function savePushSubscription(playerId, subscription) {
   const exists = db.pushSubscriptions[playerId].some(s => s.endpoint === subscription.endpoint);
   if (!exists) {
     db.pushSubscriptions[playerId].push(subscription);
-    saveDatabase();
   }
+  // Remover este endpoint de otros IDs previos en el mismo dispositivo
+  Object.keys(db.pushSubscriptions).forEach(pId => {
+    if (pId !== playerId && Array.isArray(db.pushSubscriptions[pId])) {
+      db.pushSubscriptions[pId] = db.pushSubscriptions[pId].filter(s => s.endpoint !== subscription.endpoint);
+    }
+  });
+  saveDatabase();
+  console.log(`[Push] Suscripción guardada para ${playerId}. Dispositivos activos: ${db.pushSubscriptions[playerId].length}`);
 }
 
 async function sendPushNotification(playerId, payload) {
-  const subs = db.pushSubscriptions[playerId];
-  if (!subs || subs.length === 0) return false;
+  const subs = db.pushSubscriptions ? db.pushSubscriptions[playerId] : null;
+  if (!subs || subs.length === 0) {
+    console.log(`[Push] Sin dispositivos suscritos para jugador ${playerId}`);
+    return false;
+  }
 
   const toRemove = [];
   let sentAny = false;
@@ -464,6 +475,7 @@ async function sendPushNotification(playerId, payload) {
     try {
       await webpush.sendNotification(sub, JSON.stringify(payload));
       sentAny = true;
+      console.log(`[Push] Notificación enviada con éxito a ${playerId}`);
     } catch (err) {
       // 404 o 410 indica suscripción expirada o desinstalada
       if (err.statusCode === 404 || err.statusCode === 410) {

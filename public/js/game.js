@@ -455,27 +455,16 @@
     if (inputRoom) inputRoom.value = formatted;
 
     // Si viene por enlace de invitación directo (por WhatsApp o push):
-    // Conectarse de inmediato a la mesa de espera
+    // Validar primero si el anfitrión aún sigue en la partida antes de entrar
     if (inviteParam) {
       setTimeout(() => {
-        const pName = document.getElementById('inputPlayerName')?.value?.trim() || localStorage.getItem('domino_player_name') || 'Jugador';
-        const pAv = (typeof selectedAvatar !== 'undefined' && selectedAvatar) ? selectedAvatar : (localStorage.getItem('domino_selected_avatar') || 'avatar_1');
-        saveActiveSession({ roomId: formatted, status: 'waiting', playerName: pName, avatar: pAv });
-        if (setupModal) {
-          setupModal.classList.add('hidden');
-          setupModal.style.display = 'none';
-        }
-        socket.emit('join_room', {
-          roomId: formatted,
-          playerName: pName,
-          avatar: pAv,
-          clientId: myClientId,
+        showToast('🔍 Verificando estado de la partida...');
+        socket.emit('respond_game_invite', {
+          inviteId: inviteParam,
           playerId: myPlayerId,
-          playerToken: myPlayerToken,
-          forceReset: false
+          action: 'accept'
         });
-        showToast(`🤝 Entrando a ${formatted}...`);
-      }, 400);
+      }, 500);
     }
   } else if (inputRoom && (!inputRoom.value || inputRoom.value === 'MESA-1')) {
     const rand = Math.floor(Math.random() * 900) + 100;
@@ -4259,21 +4248,78 @@
     gameInviteModal.style.display = 'flex';
   }
 
+  // Modal de Aviso: Invitación Abandonada o No Disponible
+  const inviteAbandonedModal = document.getElementById('inviteAbandonedModal');
+  const inviteAbandonedMessage = document.getElementById('inviteAbandonedMessage');
+  const btnExitAbandonedInvite = document.getElementById('btnExitAbandonedInvite');
+
+  function showInviteAbandonedNotice(msg) {
+    if (inviteAbandonedMessage) {
+      inviteAbandonedMessage.textContent = msg || 'La otra persona ya abandonó la partida. Ya no es posible jugar con esta invitación.';
+    }
+    if (gameInviteModal) {
+      gameInviteModal.classList.add('hidden');
+      gameInviteModal.style.display = 'none';
+    }
+    if (lobbyModal) {
+      lobbyModal.classList.add('hidden');
+      lobbyModal.style.display = 'none';
+    }
+    if (inviteAbandonedModal) {
+      inviteAbandonedModal.classList.remove('hidden');
+      inviteAbandonedModal.style.display = 'flex';
+    }
+  }
+
+  if (btnExitAbandonedInvite) {
+    btnExitAbandonedInvite.addEventListener('click', () => {
+      window.soundManager.playTileClick();
+      if (inviteAbandonedModal) {
+        inviteAbandonedModal.classList.add('hidden');
+        inviteAbandonedModal.style.display = 'none';
+      }
+      clearActiveSession();
+      if (window.history && window.history.replaceState) {
+        window.history.replaceState({}, document.title, window.location.pathname);
+      }
+      // Llevar al usuario a la pantalla principal del juego
+      openFriendsPanel(false);
+    });
+  }
+
   if (btnAcceptGameInvite) {
     btnAcceptGameInvite.addEventListener('click', () => {
       window.soundManager.playTileClick();
       if (!currentActiveInvite) return;
-      const targetRoom = currentActiveInvite.roomId;
       const inviteId = currentActiveInvite.invitation?.id || currentActiveInvite.id;
 
+      if (gameInviteModal) {
+        gameInviteModal.classList.add('hidden');
+        gameInviteModal.style.display = 'none';
+      }
+
+      showToast('🔍 Verificando si la partida sigue disponible...');
+
+      // Consultar al servidor si el anfitrión aún sigue en la partida y disponible antes de unirse
       socket.emit('respond_game_invite', {
         inviteId: inviteId,
         playerId: myPlayerId,
         action: 'accept'
       });
+    });
+  }
 
+  // Respuesta del servidor al comprobar la invitación de juego
+  socket.on('respond_game_invite_result', (result) => {
+    const inviteId = result?.inviteId;
+    if (inviteId) {
       pendingInvitations = pendingInvitations.filter(inv => (inv.invitation?.id || inv.id) !== inviteId);
       updateFriendsBadges();
+    }
+
+    if (result && result.ok) {
+      // El anfitrión sigue disponible y la partida está activa
+      const targetRoom = result.roomId;
 
       if (gameInviteModal) {
         gameInviteModal.classList.add('hidden');
@@ -4303,8 +4349,16 @@
         forceReset: false
       });
       showToast(`🤝 Uniéndote a la mesa ${targetRoom}...`);
-    });
-  }
+    } else {
+      // La persona que invitó ya salió, la partida no existe o la invitación caducó
+      clearActiveSession();
+      if (gameInviteModal) {
+        gameInviteModal.classList.add('hidden');
+        gameInviteModal.style.display = 'none';
+      }
+      showInviteAbandonedNotice(result?.error || 'La otra persona ya abandonó la partida. Ya no es posible jugar con esta invitación.');
+    }
+  });
 
   if (btnRejectGameInvite) {
     btnRejectGameInvite.addEventListener('click', () => {

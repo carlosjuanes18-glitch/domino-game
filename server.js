@@ -1181,8 +1181,49 @@ io.on('connection', (socket) => {
 
   // Responder a invitación de partida
   socket.on('respond_game_invite', ({ inviteId, playerId, action }) => {
+    const inv = storage.getInvitation(inviteId);
+    if (!inv) {
+      return socket.emit('respond_game_invite_result', {
+        ok: false,
+        abandoned: true,
+        inviteId,
+        error: 'La otra persona ya abandonó la partida. Ya no es posible jugar con esta invitación.'
+      });
+    }
+
+    if (action === 'accept') {
+      // 1. Si la invitación ya caducó o fue respondida/abandonada
+      if (inv.status !== 'pending' || inv.expiresAt < Date.now()) {
+        storage.markInvitationAbandoned(inviteId);
+        return socket.emit('respond_game_invite_result', {
+          ok: false,
+          abandoned: true,
+          inviteId,
+          error: 'La otra persona ya abandonó la partida. Ya no es posible jugar con esta invitación.'
+        });
+      }
+
+      // 2. Comprobar si quien envió la invitación todavía está disponible y si la partida sigue activa
+      const targetRoom = rooms.get(inv.roomId);
+      const senderPlayer = targetRoom ? targetRoom.players.find(p => p.playerId === inv.fromId) : null;
+      const senderSockets = userSockets.get(inv.fromId);
+      const senderConnected = senderSockets && senderSockets.size > 0;
+      const senderAvailable = targetRoom && senderPlayer && !senderPlayer.isDisconnected && !senderPlayer.hasLeft && senderConnected && (targetRoom.status === 'waiting' || targetRoom.status === 'playing');
+
+      if (!targetRoom || !senderPlayer || !senderAvailable) {
+        // La persona que invitó ya salió o la partida ya no existe
+        storage.markInvitationAbandoned(inviteId);
+        return socket.emit('respond_game_invite_result', {
+          ok: false,
+          abandoned: true,
+          inviteId,
+          error: 'La otra persona ya abandonó la partida. Ya no es posible jugar con esta invitación.'
+        });
+      }
+    }
+
     const result = storage.respondInvitation(inviteId, playerId, action);
-    socket.emit('respond_game_invite_result', result);
+    socket.emit('respond_game_invite_result', { ...result, inviteId });
 
     if (result.ok && result.fromId) {
       notifyUser(result.fromId, 'game_invite_response', {
@@ -1874,6 +1915,9 @@ io.on('connection', (socket) => {
         }
       }
     } else if (room.status === 'waiting' || room.status === 'session_finished') {
+      if (player && player.playerId) {
+        storage.expireInvitationsFromSender(player.playerId, room.id);
+      }
       room.players = room.players.filter(p => p.socketId !== socket.id && p.playerId !== player.playerId);
       room.players.forEach((p, idx) => p.seat = idx);
       const firstHuman = room.players.find(p => !p.isBot);

@@ -420,6 +420,32 @@ function getPendingInvitations(playerId) {
     });
 }
 
+function getInvitation(inviteId) {
+  return db.invitations.find(i => i.id === inviteId) || null;
+}
+
+function markInvitationAbandoned(inviteId) {
+  const inv = db.invitations.find(i => i.id === inviteId);
+  if (inv) {
+    inv.status = 'abandoned';
+    saveDatabase();
+    return true;
+  }
+  return false;
+}
+
+function expireInvitationsFromSender(fromId, roomId) {
+  let changed = false;
+  if (!Array.isArray(db.invitations)) return;
+  db.invitations.forEach(inv => {
+    if (inv.fromId === fromId && (!roomId || inv.roomId === roomId) && inv.status === 'pending') {
+      inv.status = 'abandoned';
+      changed = true;
+    }
+  });
+  if (changed) saveDatabase();
+}
+
 function respondInvitation(inviteId, playerId, action) {
   const inv = db.invitations.find(i => i.id === inviteId);
   if (!inv) return { ok: false, error: 'Invitación no encontrada' };
@@ -615,6 +641,9 @@ module.exports = {
   restoreCachedFriends,
   createGameInvitation,
   getPendingInvitations,
+  getInvitation,
+  markInvitationAbandoned,
+  expireInvitationsFromSender,
   respondInvitation,
   savePushSubscription,
   sendPushNotification,

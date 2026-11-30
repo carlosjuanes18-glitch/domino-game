@@ -1602,7 +1602,7 @@ io.on('connection', (socket) => {
     }
 
     const botNames = ['Mateo Bot', 'Sofía Bot', 'Carlos Bot', 'Valentina Bot', 'Lucas Bot', 'Camila Bot'];
-    const botAvatars = ['avatar_2', 'avatar_3', 'avatar_4', 'avatar_5', 'avatar_6', 'avatar_7', 'avatar_8', 'avatar_10', 'avatar_17', 'avatar_18'];
+    const botAvatars = ['avatar_2', 'avatar_3', 'avatar_4', 'avatar_5', 'avatar_6', 'avatar_7', 'avatar_8', 'avatar_10', 'avatar_17', 'avatar_18', 'avatar_19'];
 
     const takenSeats = room.players.map(p => p.seat);
     let freeSeat = 0;

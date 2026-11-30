@@ -1,4 +1,4 @@
-// Biblioteca de 18 Avatares Estilizados Neón
+// Biblioteca de 19 Avatares Estilizados Neón
 const AVATARS = {
   avatar_1: {
     id: 'avatar_1',
@@ -143,6 +143,14 @@ const AVATARS = {
     color: '#10b981',
     img: '/images/avatars/avatar_18.png',
     svg: '<img src="/images/avatars/avatar_18.png" alt="Sonya Blade" class="w-full h-full object-cover rounded-full" />'
+  },
+  avatar_19: {
+    id: 'avatar_19',
+    name: 'La Chimoltrufia',
+    gender: 'f',
+    color: '#eab308',
+    img: '/images/avatars/avatar_19.png',
+    svg: '<img src="/images/avatars/avatar_19.png" alt="La Chimoltrufia" class="w-full h-full object-cover rounded-full" />'
   }
 };
 

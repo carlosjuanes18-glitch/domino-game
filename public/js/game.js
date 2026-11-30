@@ -73,7 +73,13 @@
     try {
       const raw = localStorage.getItem('domino_active_session') || sessionStorage.getItem('domino_active_session');
       if (!raw) return null;
-      return JSON.parse(raw);
+      const sess = JSON.parse(raw);
+      // Solo recuperar si la sesión fue guardada hace MENOS de 60 segundos (segundo plano o corte momentáneo)
+      if (sess && sess.savedAt && (Date.now() - sess.savedAt > 60000)) {
+        clearActiveSession();
+        return null;
+      }
+      return sess;
     } catch (e) {
       return null;
     }
@@ -84,16 +90,6 @@
       localStorage.removeItem('domino_active_session');
       sessionStorage.removeItem('domino_active_session');
     } catch (e) { }
-  }
-
-  // Si hay una sesión activa de juego en curso, preparar la vista de inmediato para reconexión instantánea
-  const initialSavedSession = getActiveSession();
-  if (initialSavedSession && initialSavedSession.status === 'playing') {
-    const sModal = document.getElementById('setupModal');
-    if (sModal) {
-      sModal.classList.add('hidden');
-      sModal.style.display = 'none';
-    }
   }
 
   let sessionRecoveryTimeout = null;
@@ -511,17 +507,13 @@
 
     // Timeout de seguridad por si la sala ya no existe o terminó
     sessionRecoveryTimeout = setTimeout(() => {
-      if (!currentRoom || currentRoom.status === 'session_finished') {
+      if (!currentRoom || currentRoom.status !== 'playing') {
         const b = document.getElementById('reconnectBanner');
         if (b) b.classList.add('hidden');
-        if (setupModal) {
-          setupModal.classList.remove('hidden');
-          setupModal.style.display = 'flex';
-          showToast('ℹ️ La partida anterior ya concluyó o no está disponible.');
-          clearActiveSession();
-        }
+        clearActiveSession();
+        openFriendsPanel(false);
       }
-    }, 7000);
+    }, 2500);
   }
 
   // Prevenir cierres accidentales durante partidas activas y asegurar guardado
@@ -2468,10 +2460,7 @@
       sessionRecoveryTimeout = null;
       isAttemptingRecovery = false;
       clearActiveSession();
-      if (setupModal) {
-        setupModal.classList.remove('hidden');
-        setupModal.style.display = 'flex';
-      }
+      openFriendsPanel(false);
       const banner = document.getElementById('reconnectBanner');
       if (banner) banner.classList.add('hidden');
     }

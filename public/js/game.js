@@ -2039,6 +2039,18 @@
       const emoji = btn.getAttribute('data-emoji');
       socket.emit('send_reaction', { emoji });
       emojiDrawer.classList.add('hidden');
+      // Si el socket aún no está en una sala activa o se prueba localmente en celular, disparar de inmediato
+      if (!currentRoom || !currentRoom.id) {
+        if (emoji === 'COYOTE_EXPLODED') {
+          window.soundManager.playLonjeMoco();
+          triggerCoyoteExplosionSlowAnimation();
+        } else if (emoji === 'DOMINO_PSYCHO') {
+          window.soundManager.playPsychosis();
+          triggerPsychoChaseAnimation();
+        } else {
+          triggerFloatingReaction(mySeat !== null ? mySeat : 0, emoji);
+        }
+      }
     });
   });
 
@@ -2047,6 +2059,14 @@
       const text = btn.getAttribute('data-text');
       socket.emit('send_reaction', { text });
       emojiDrawer.classList.add('hidden');
+      if (!currentRoom || !currentRoom.id) {
+        if (text.includes('horrible') || text.includes('Coyote')) {
+          window.soundManager.playLonjeMoco();
+          triggerCoyoteExplosionSlowAnimation();
+        } else {
+          triggerFloatingReaction(mySeat !== null ? mySeat : 0, text);
+        }
+      }
     });
   });
 
@@ -2108,9 +2128,9 @@
       const miniBubble = document.createElement('div');
       miniBubble.className = 'avatar-reaction-bubble';
       if (content === 'DOMINO_PSYCHO') {
-        miniBubble.innerHTML = `<img src="/images/domino-psycho.svg" class="w-8 h-8 inline-block object-contain" alt="Dominó Psicópata">`;
+        miniBubble.innerHTML = `<img src="/images/domino-psycho.svg?v=51.0" class="w-8 h-8 inline-block object-contain" alt="Dominó Psicópata">`;
       } else if (content === 'COYOTE_EXPLODED') {
-        miniBubble.innerHTML = `<img src="/images/coyote-exploded.svg" class="w-8 h-8 inline-block object-contain" alt="Coyote Explotado">`;
+        miniBubble.innerHTML = `<img src="/images/coyote-exploded.png?v=51.0" class="w-10 h-10 inline-block rounded-lg object-contain" alt="Coyote Explotado" onerror="this.onerror=null; this.src='/images/coyote-exploded.svg?v=51.0'">`;
       } else {
         miniBubble.textContent = content;
       }
@@ -2227,7 +2247,7 @@
     overlay.innerHTML = `
       <div class="coyote-slow-card">
         <div class="coyote-shout">¡FUE HORRIBLE... FUE HORRIBLEEE! 💣😵‍💫</div>
-        <img src="/images/coyote-exploded.svg" class="coyote-exploded-big-img" alt="Coyote Explotado">
+        <img src="/images/coyote-exploded.png?v=51.0" class="coyote-exploded-big-img" alt="Coyote Explotado" onerror="this.onerror=null; this.src='/images/coyote-exploded.svg?v=51.0'">
         <div class="dust-cloud" style="font-size: 1.8rem; margin-top: 4px;">💨💥🩹💫💥💨</div>
       </div>
     `;
@@ -2354,11 +2374,11 @@
     const el = document.createElement('div');
     el.className = 'slow-screen-emoji';
     if (emoji === 'DOMINO_PSYCHO') {
-      el.innerHTML = `<img src="/images/domino-psycho.svg" class="slow-psycho-domino-img" alt="Dominó Psicópata">`;
+      el.innerHTML = `<img src="/images/domino-psycho.svg?v=51.0" class="slow-psycho-domino-img" alt="Dominó Psicópata">`;
     } else if (emoji === 'DOMINO_SCARED') {
-      el.innerHTML = `<img src="/images/domino-scared.svg" class="slow-scared-domino-img" alt="Dominó Aterrado">`;
+      el.innerHTML = `<img src="/images/domino-scared.svg?v=51.0" class="slow-scared-domino-img" alt="Dominó Aterrado">`;
     } else if (emoji === 'COYOTE_EXPLODED') {
-      el.innerHTML = `<img src="/images/coyote-exploded.svg" class="slow-coyote-img" alt="Coyote Explotado">`;
+      el.innerHTML = `<img src="/images/coyote-exploded.png?v=51.0" class="slow-coyote-img" alt="Coyote Explotado" onerror="this.onerror=null; this.src='/images/coyote-exploded.svg?v=51.0'">`;
     } else {
       el.textContent = emoji;
     }

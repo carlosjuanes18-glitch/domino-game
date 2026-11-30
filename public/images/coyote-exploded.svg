@@ -1,164 +1,281 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 230" width="100%" height="100%">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 280 350" width="100%" height="100%">
   <defs>
-    <!-- Gradientes de Pelaje Tostado y Quemado -->
-    <linearGradient id="coyoteFur" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#78350f"/>
-      <stop offset="45%" stop-color="#55220c"/>
-      <stop offset="100%" stop-color="#261005"/>
+    <!-- Gradientes de Pelaje de Coyote chamuscado -->
+    <linearGradient id="coyoteFurBody" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#935116"/>
+      <stop offset="45%" stop-color="#6e3d1d"/>
+      <stop offset="85%" stop-color="#3d200f"/>
+      <stop offset="100%" stop-color="#1f1007"/>
     </linearGradient>
 
-    <linearGradient id="sootChar" x1="0%" y1="0%" x2="0%" y2="100%">
-      <stop offset="0%" stop-color="#18181b" stop-opacity="0.95"/>
-      <stop offset="70%" stop-color="#27272a" stop-opacity="0.85"/>
-      <stop offset="100%" stop-color="#3f3f46" stop-opacity="0.4"/>
+    <!-- Gradiente de Pecho canela tostado -->
+    <linearGradient id="coyoteChest" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#d4ac0d"/>
+      <stop offset="50%" stop-color="#b7950b"/>
+      <stop offset="100%" stop-color="#7d6608"/>
     </linearGradient>
 
-    <linearGradient id="coyoteMuzzle" x1="0%" y1="0%" x2="0%" y2="100%">
-      <stop offset="0%" stop-color="#d97706"/>
-      <stop offset="60%" stop-color="#92400e"/>
-      <stop offset="100%" stop-color="#451a03"/>
+    <!-- Gradiente de Yeso / Escayola médica -->
+    <linearGradient id="castGradient" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#ffffff"/>
+      <stop offset="50%" stop-color="#f1f5f9"/>
+      <stop offset="85%" stop-color="#cbd5e1"/>
+      <stop offset="100%" stop-color="#94a3b8"/>
+    </linearGradient>
+
+    <!-- Gradiente Madera de la Muleta -->
+    <linearGradient id="woodCrutch" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#a0522d"/>
+      <stop offset="50%" stop-color="#cd853f"/>
+      <stop offset="100%" stop-color="#8b4513"/>
     </linearGradient>
 
     <!-- Humo de explosión -->
-    <radialGradient id="smokeCloud" cx="50%" cy="50%" r="50%">
-      <stop offset="0%" stop-color="#e4e4e7" stop-opacity="0.9"/>
+    <radialGradient id="smokeSoft" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#f4f4f5" stop-opacity="0.9"/>
       <stop offset="60%" stop-color="#a1a1aa" stop-opacity="0.7"/>
       <stop offset="100%" stop-color="#52525b" stop-opacity="0"/>
     </radialGradient>
 
-    <!-- Sombra general -->
-    <filter id="coyoteShadow" x="-20%" y="-20%" width="150%" height="150%">
-      <feDropShadow dx="0" dy="8" stdDeviation="6" flood-color="#000000" flood-opacity="0.6"/>
+    <!-- Sombra general suave y nítida -->
+    <filter id="coyoteFullShadow" x="-20%" y="-20%" width="150%" height="150%">
+      <feDropShadow dx="0" dy="6" stdDeviation="5" flood-color="#000000" flood-opacity="0.6"/>
     </filter>
   </defs>
 
-  <g filter="url(#coyoteShadow)">
-    <!-- HUMO Y CHISPAS DE LA BOMBA DETRÁS DEL COYOTE -->
-    <!-- Nubes de humo saliendo de las orejas y cabeza -->
-    <circle cx="52" cy="22" r="14" fill="url(#smokeCloud)"/>
-    <circle cx="44" cy="14" r="10" fill="url(#smokeCloud)"/>
-    <circle cx="168" cy="26" r="16" fill="url(#smokeCloud)"/>
-    <circle cx="178" cy="16" r="11" fill="url(#smokeCloud)"/>
-    <circle cx="110" cy="15" r="12" fill="url(#smokeCloud)"/>
+  <g filter="url(#coyoteFullShadow)">
+    <!-- ============================================== -->
+    <!-- NUBECITAS DE HUMO TRASERO (Saliendo de la cabeza) -->
+    <!-- ============================================== -->
+    <circle cx="85" cy="24" r="14" fill="url(#smokeSoft)"/>
+    <circle cx="72" cy="14" r="9" fill="url(#smokeSoft)"/>
+    <circle cx="195" cy="28" r="16" fill="url(#smokeSoft)"/>
+    <circle cx="210" cy="16" r="11" fill="url(#smokeSoft)"/>
+    <circle cx="140" cy="12" r="12" fill="url(#smokeSoft)"/>
 
     <!-- Chispitas incandescentes de pólvora -->
-    <circle cx="35" cy="30" r="2.5" fill="#f59e0b"/>
-    <circle cx="185" cy="38" r="2" fill="#ef4444"/>
-    <circle cx="125" cy="8" r="2.5" fill="#f97316"/>
+    <circle cx="55" cy="35" r="2.5" fill="#f59e0b"/>
+    <circle cx="225" cy="42" r="2" fill="#ef4444"/>
+    <circle cx="160" cy="6" r="2.5" fill="#f97316"/>
 
-    <!-- OREJAS LARGAS DE COYOTE (Quemadas, dobladas y rotas por la explosión) -->
-    <!-- Oreja Izquierda (doblada y con agujero chamuscado) -->
-    <path d="M 68 85 C 50 55 42 28 50 16 C 56 6 72 25 78 52 C 76 68 74 76 68 85 Z" 
-          fill="url(#coyoteFur)" stroke="#18181b" stroke-width="3" stroke-linejoin="round"/>
-    <!-- Interior de oreja izquierda tiznada -->
-    <path d="M 64 74 C 54 50 48 30 52 22 C 55 18 64 30 68 50 Z" 
-          fill="#3f1e10" opacity="0.9"/>
-    <!-- Punta quemada negra con mordisco de explosión -->
-    <path d="M 46 22 Q 52 14 56 18 Q 50 26 46 22 Z" fill="#09090b"/>
-    <!-- Humito subiendo de la punta izquierda -->
-    <path d="M 50 14 Q 45 6 52 2" stroke="#71717a" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+    <!-- ============================================== -->
+    <!-- MULETA DE MADERA (Pasa por detrás del brazo izquierdo) -->
+    <!-- ============================================== -->
+    <g id="crutchGroup">
+      <!-- Almohadilla superior de la muleta (donde va la axila) -->
+      <rect x="42" y="145" width="38" height="12" rx="6" fill="#fef3c7" stroke="#78350f" stroke-width="2"/>
+      <line x1="48" y1="151" x2="74" y2="151" stroke="#b45309" stroke-width="1.5" stroke-dasharray="3,2"/>
 
-    <!-- Oreja Derecha (chamuscada y caída hacia un lado) -->
-    <path d="M 142 85 C 160 55 174 32 166 18 C 158 6 142 28 134 54 C 136 68 138 76 142 85 Z" 
-          fill="url(#coyoteFur)" stroke="#18181b" stroke-width="3" stroke-linejoin="round"/>
-    <!-- Interior oreja derecha tiznada -->
-    <path d="M 146 74 C 156 50 164 32 160 24 C 156 20 148 32 142 52 Z" 
-          fill="#3f1e10" opacity="0.9"/>
-    <!-- Punta quemada derecha -->
-    <path d="M 162 20 Q 166 14 170 24 Q 164 28 162 20 Z" fill="#09090b"/>
-    <!-- Humito oreja derecha -->
-    <path d="M 166 16 Q 172 8 168 2" stroke="#71717a" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+      <!-- Barras dobles de madera que bajan -->
+      <line x1="50" y1="157" x2="55" y2="250" stroke="url(#woodCrutch)" stroke-width="4.5" stroke-linecap="round"/>
+      <line x1="72" y1="157" x2="63" y2="250" stroke="url(#woodCrutch)" stroke-width="4.5" stroke-linecap="round"/>
 
-    <!-- CUELLO Y PECHO DEMACRADO -->
-    <path d="M 75 160 C 65 178 55 195 50 215 L 160 215 C 155 195 145 178 135 160 Z" 
-          fill="url(#coyoteFur)" stroke="#18181b" stroke-width="3"/>
-    <!-- Pecho con pelo chamuscado y ceniza -->
-    <path d="M 88 165 C 92 185 85 200 80 215 L 130 215 C 125 200 118 185 122 165 Z" 
-          fill="#451a03"/>
-    <!-- Manchas de hollín negro en el pecho -->
-    <ellipse cx="105" cy="190" rx="22" ry="14" fill="#18181b" opacity="0.75"/>
+      <!-- Mango o agarradera para la mano -->
+      <rect x="49" y="196" width="19" height="7" rx="3" fill="#451a03" stroke="#271202" stroke-width="1.5"/>
 
-    <!-- CABEZA DE COYOTE (Forma clásica puntiaguda con mejillas peludas despeinadas) -->
-    <path d="M 72 85 C 55 92 40 108 42 124 C 44 135 52 142 60 145 C 50 152 48 162 58 166 C 70 170 82 165 90 158 C 98 162 112 162 120 158 C 128 165 140 170 152 166 C 162 162 160 152 150 145 C 158 142 166 135 168 124 C 170 108 155 92 138 85 C 128 78 82 78 72 85 Z" 
-          fill="url(#coyoteFur)" stroke="#18181b" stroke-width="3.5" stroke-linejoin="round"/>
+      <!-- Poste central inferior de la muleta -->
+      <line x1="59" y1="250" x2="59" y2="330" stroke="url(#woodCrutch)" stroke-width="6" stroke-linecap="round"/>
 
-    <!-- PARCHE DE VENDA EN LA CABEZA (Típico dibujo animado tras explosión) -->
-    <g transform="rotate(-15 85 85)">
-      <rect x="70" y="78" width="34" height="12" rx="4" fill="#fef3c7" stroke="#b45309" stroke-width="2"/>
-      <line x1="82" y1="80" x2="82" y2="88" stroke="#d97706" stroke-width="1.5"/>
-      <line x1="92" y1="80" x2="92" y2="88" stroke="#d97706" stroke-width="1.5"/>
+      <!-- Regatón de goma negra en la punta -->
+      <rect x="54" y="325" width="10" height="12" rx="3" fill="#18181b" stroke="#09090b" stroke-width="1"/>
     </g>
 
-    <!-- HOLLÍN NEGRO EN LA CARA (Ceniza de la pólvora) -->
-    <ellipse cx="105" cy="118" rx="48" ry="32" fill="url(#sootChar)"/>
-    <ellipse cx="72" cy="120" rx="16" ry="12" fill="#09090b" opacity="0.65"/>
-    <ellipse cx="138" cy="120" rx="16" ry="12" fill="#09090b" opacity="0.65"/>
+    <!-- ============================================== -->
+    <!-- OREJAS DE COYOTE (Quemadas, rotas y chamuscadas) -->
+    <!-- ============================================== -->
+    <!-- Oreja Izquierda (doblada y con punta negra humeante) -->
+    <path d="M 108 92 C 88 58 75 26 86 12 C 94 2 110 24 118 56 C 116 74 114 84 108 92 Z" 
+          fill="url(#coyoteFurBody)" stroke="#18181b" stroke-width="3" stroke-linejoin="round"/>
+    <path d="M 103 80 C 92 54 84 32 90 22 C 94 18 102 30 108 52 Z" 
+          fill="#451a03" opacity="0.85"/>
+    <!-- Punta carbonizada -->
+    <path d="M 82 18 Q 88 10 94 14 Q 86 24 82 18 Z" fill="#09090b"/>
+    <path d="M 87 10 Q 82 2 89 -2" stroke="#71717a" stroke-width="2.5" fill="none" stroke-linecap="round"/>
 
-    <!-- OJOS DEMACRADOS / DESORBITADOS (Un ojo morado, pupilas en espiral de mareo) -->
-    <!-- Ojo Izquierdo con moretón morado -->
-    <ellipse cx="84" cy="108" rx="20" ry="24" fill="#3b0764" opacity="0.5"/>
-    <ellipse cx="85" cy="109" rx="16" ry="20" fill="#fef08a" stroke="#18181b" stroke-width="2.5"/>
-    <!-- Pupila izquierda mareada (espiral / cruz de noqueado) -->
-    <path d="M 80 104 L 90 114 M 90 104 L 80 114" stroke="#7f1d1d" stroke-width="3.5" stroke-linecap="round"/>
-    <circle cx="85" cy="109" r="4.5" fill="#dc2626"/>
-    <!-- Párpado caído hinchado -->
-    <path d="M 69 100 Q 85 110 101 100 Q 85 94 69 100 Z" fill="#581c87" stroke="#18181b" stroke-width="1.5"/>
+    <!-- Oreja Derecha (colgando chamuscada con agujero) -->
+    <path d="M 172 92 C 195 58 212 32 202 16 C 192 2 174 26 164 56 C 166 74 168 84 172 92 Z" 
+          fill="url(#coyoteFurBody)" stroke="#18181b" stroke-width="3" stroke-linejoin="round"/>
+    <path d="M 177 80 C 188 54 198 34 194 24 C 188 20 180 32 174 54 Z" 
+          fill="#451a03" opacity="0.85"/>
+    <path d="M 198 18 Q 204 12 208 22 Q 200 26 198 18 Z" fill="#09090b"/>
+    <path d="M 203 14 Q 210 6 205 0" stroke="#71717a" stroke-width="2.5" fill="none" stroke-linecap="round"/>
 
-    <!-- Ojo Derecho (desorbitado, dilatado por el bombazo) -->
-    <ellipse cx="125" cy="107" rx="18" ry="22" fill="#fef08a" stroke="#18181b" stroke-width="2.5"/>
-    <!-- Venitas rojas en el ojo -->
-    <path d="M 134 94 Q 130 99 128 103" stroke="#ef4444" stroke-width="1.2" fill="none"/>
-    <path d="M 115 118 Q 120 114 122 110" stroke="#ef4444" stroke-width="1.2" fill="none"/>
-    <!-- Pupila derecha diminuta y temblorosa -->
-    <circle cx="126" cy="107" r="5" fill="#09090b"/>
-    <circle cx="127" cy="105" r="1.5" fill="#ffffff"/>
+    <!-- ============================================== -->
+    <!-- CUERPO Y TORSO DEL COYOTE (Flaco, encorvado) -->
+    <!-- ============================================== -->
+    <path d="M 112 165 C 102 185 100 215 106 245 C 115 252 165 252 174 245 C 180 215 178 185 168 165 Z" 
+          fill="url(#coyoteFurBody)" stroke="#18181b" stroke-width="3"/>
+    
+    <!-- Pecho descolorido/tostado -->
+    <path d="M 125 170 C 132 190 128 215 125 240 C 135 244 145 244 155 240 C 152 215 148 190 155 170 Z" 
+          fill="url(#coyoteChest)" opacity="0.9"/>
 
-    <!-- Cejas despeinadas / chamuscadas -->
-    <path d="M 70 88 Q 84 94 96 86" stroke="#09090b" stroke-width="4" stroke-linecap="round" fill="none"/>
-    <path d="M 114 86 Q 126 92 140 84" stroke="#09090b" stroke-width="4" stroke-linecap="round" fill="none"/>
+    <!-- VENDAS MÉDICAS ENROLLADAS EN EL TORSO (Blanco y cruzado) -->
+    <g id="torsoBandages">
+      <path d="M 104 185 Q 140 195 176 182 L 175 194 Q 140 206 103 196 Z" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5"/>
+      <path d="M 103 205 Q 140 216 177 202 L 176 214 Q 140 227 104 216 Z" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5"/>
+      <path d="M 105 224 Q 140 234 175 222 L 174 233 Q 140 244 106 234 Z" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5"/>
+      <!-- Mancha de yodo / sangre seca en venda -->
+      <circle cx="148" cy="200" r="4.5" fill="#f59e0b" opacity="0.6"/>
+      <circle cx="125" cy="220" r="3.5" fill="#ef4444" opacity="0.5"/>
+    </g>
 
-    <!-- HOCICO LARGO DE COYOTE (Quemado, torcido y demacrado) -->
-    <path d="M 88 126 L 105 162 L 122 126 Z" fill="url(#coyoteMuzzle)" stroke="#18181b" stroke-width="2.5"/>
-    <!-- Narizota negra de perro/coyote con humo -->
-    <ellipse cx="105" cy="162" rx="14" ry="9" fill="#09090b" stroke="#27272a" stroke-width="1.5"/>
-    <!-- Brillo en la nariz -->
-    <ellipse cx="102" cy="160" rx="4" ry="2" fill="#71717a"/>
-    <!-- Bigotes chamuscados y doblados en zigzag -->
-    <path d="M 68 140 Q 52 136 40 144" stroke="#09090b" stroke-width="2.5" stroke-linecap="round" fill="none"/>
-    <path d="M 70 148 Q 50 152 42 160" stroke="#09090b" stroke-width="2.5" stroke-linecap="round" fill="none"/>
-    <path d="M 142 140 Q 158 136 170 144" stroke="#09090b" stroke-width="2.5" stroke-linecap="round" fill="none"/>
-    <path d="M 140 148 Q 160 152 168 160" stroke="#09090b" stroke-width="2.5" stroke-linecap="round" fill="none"/>
+    <!-- ============================================== -->
+    <!-- PIERNAS: PATA BUENA (Izquierda) Y PATA DE YESO (Derecha) -->
+    <!-- ============================================== -->
+    <!-- Pata Izquierda (Flaca, temblando con venda en rodilla) -->
+    <g id="leftLegGroup">
+      <path d="M 116 245 L 112 285 L 110 325" stroke="url(#coyoteFurBody)" stroke-width="11" stroke-linecap="round" fill="none"/>
+      <!-- Curita en la rodilla izquierda -->
+      <rect x="105" y="278" width="15" height="7" rx="2" fill="#fef08a" stroke="#b45309" stroke-width="1"/>
+      <line x1="112" y1="279" x2="112" y2="284" stroke="#d97706" stroke-width="1"/>
+      <!-- Pie y garras descalzas -->
+      <ellipse cx="106" cy="330" rx="14" ry="7" fill="url(#coyoteFurBody)" stroke="#18181b" stroke-width="2"/>
+      <!-- Dedos de la pata izquierda con moretones -->
+      <circle cx="96" cy="331" r="3" fill="#451a03"/>
+      <circle cx="101" cy="333" r="3" fill="#451a03"/>
+      <circle cx="107" cy="334" r="3" fill="#451a03"/>
+    </g>
 
-    <!-- BOCA / MANDÍBULA TORCIDA Y DEMACRADA -->
-    <path d="M 85 166 Q 105 186 125 166 Q 105 174 85 166 Z" fill="#09090b" stroke="#18181b" stroke-width="2"/>
-    <!-- Lengua de fuera desmayada -->
-    <path d="M 100 171 C 98 184 108 188 112 186 C 114 180 110 172 106 171 Z" fill="#f43f5e" stroke="#9f1239" stroke-width="1.5"/>
+    <!-- PATA DERECHA: ¡PATA DE YESO COMPLETA CON DEDOS ASOMÁNDOSE! -->
+    <g id="plasterCastLeg">
+      <!-- Bota / Férula de Yeso Gruesa (Gran escayola blanca) -->
+      <path d="M 160 245 L 165 285 L 178 305 L 195 315 L 205 328 L 160 334 L 148 315 L 148 245 Z" 
+            fill="url(#castGradient)" stroke="#18181b" stroke-width="3" stroke-linejoin="round"/>
+
+      <!-- Texturas de vendaje y yeso áspero -->
+      <line x1="152" y1="260" x2="164" y2="263" stroke="#94a3b8" stroke-width="2"/>
+      <line x1="150" y1="280" x2="168" y2="282" stroke="#94a3b8" stroke-width="2"/>
+      <line x1="154" y1="300" x2="175" y2="302" stroke="#94a3b8" stroke-width="2"/>
+
+      <!-- Rajadura o grieta en el yeso -->
+      <path d="M 172 268 L 166 274 L 170 282 L 164 290" stroke="#475569" stroke-width="1.8" fill="none" stroke-linecap="round"/>
+
+      <!-- Hueco frontal del yeso por donde salen los dedos morados -->
+      <ellipse cx="198" cy="326" rx="9" ry="6" fill="#09090b"/>
+
+      <!-- DEDITOS MORADOS HINCHADOS ASOMÁNDOSE DEL YESO -->
+      <ellipse cx="195" cy="323" rx="4.5" ry="5.5" fill="#6b21a8" stroke="#18181b" stroke-width="1.2"/>
+      <ellipse cx="201" cy="324" rx="4" ry="5" fill="#7e22ce" stroke="#18181b" stroke-width="1.2"/>
+      <ellipse cx="206" cy="326" rx="3.5" ry="4.5" fill="#581c87" stroke="#18181b" stroke-width="1.2"/>
+      <!-- Uñita morada y curita en el dedo gordo -->
+      <line x1="194" y1="320" x2="196" y2="322" stroke="#ffffff" stroke-width="1"/>
+
+      <!-- Garabatos en el yeso ("ACME" o firmas cómicas) -->
+      <text x="154" y="295" font-family="'Impact', 'Arial Black', sans-serif" font-size="9" fill="#dc2626" font-weight="900" transform="rotate(-10 154 295)">ACME</text>
+      <text x="156" y="318" font-family="'Comic Sans MS', cursive, sans-serif" font-size="7.5" fill="#2563eb" font-style="italic">¡Ánimo!</text>
+    </g>
+
+    <!-- ============================================== -->
+    <!-- BRAZOS: BRAZO IZQUIERDO EN LA MULETA, DERECHO COLGANDO -->
+    <!-- ============================================== -->
+    <!-- Brazo Izquierdo apoyado en la muleta -->
+    <path d="M 112 170 C 85 178 68 185 62 198" stroke="url(#coyoteFurBody)" stroke-width="9" stroke-linecap="round" fill="none"/>
+    <!-- Mano izquierda agarrando la barra de la muleta -->
+    <circle cx="60" cy="200" r="6.5" fill="url(#coyoteFurBody)" stroke="#18181b" stroke-width="2"/>
+
+    <!-- Brazo Derecho colgando con cabestrillo o venda -->
+    <path d="M 168 170 C 185 185 195 205 190 225" stroke="url(#coyoteFurBody)" stroke-width="9" stroke-linecap="round" fill="none"/>
+    <!-- Muñeca derecha con vendaje blanco -->
+    <rect x="182" y="212" width="14" height="8" rx="2" fill="#ffffff" stroke="#94a3b8" stroke-width="1.5" transform="rotate(20 182 212)"/>
+    <circle cx="188" cy="226" r="6.5" fill="url(#coyoteFurBody)" stroke="#18181b" stroke-width="2"/>
+
+    <!-- ============================================== -->
+    <!-- CABEZA DE COYOTE GOLPEADA, CHUSCA Y DEMACRADA -->
+    <!-- ============================================== -->
+    <path d="M 114 95 C 92 102 75 120 78 138 C 80 150 90 158 98 162 C 86 168 84 178 95 184 C 110 190 124 184 134 176 C 144 182 158 182 168 176 C 178 184 192 190 205 184 C 218 178 214 168 202 162 C 212 158 220 150 222 138 C 225 120 208 102 186 95 C 174 88 126 88 114 95 Z" 
+          fill="url(#coyoteFurBody)" stroke="#18181b" stroke-width="3.5" stroke-linejoin="round"/>
+
+    <!-- CHICHÓN GIGANTE HINCHADO CON CURITA EN CRUZ -->
+    <g id="headBump">
+      <!-- Bulto/chichón rojo brillante hinchado -->
+      <ellipse cx="120" cy="85" rx="16" ry="12" fill="#ef4444" stroke="#991b1b" stroke-width="2.5"/>
+      <ellipse cx="116" cy="81" rx="5" ry="3" fill="#fca5a5" opacity="0.8"/>
+      <!-- Curita en cruz sobre el chichón -->
+      <g transform="rotate(25 120 85)">
+        <rect x="108" y="82" width="24" height="7" rx="2" fill="#fef3c7" stroke="#b45309" stroke-width="1.5"/>
+        <rect x="117" y="73" width="7" height="24" rx="2" fill="#fef3c7" stroke="#b45309" stroke-width="1.5"/>
+        <circle cx="120" cy="85" r="1.5" fill="#f59e0b"/>
+      </g>
+    </g>
+
+    <!-- CENIZA Y HOLLÍN NEGRO DE LA BOMBA EN LA CARA -->
+    <ellipse cx="150" cy="132" rx="55" ry="35" fill="#18181b" opacity="0.65"/>
+    <ellipse cx="110" cy="134" rx="18" ry="14" fill="#09090b" opacity="0.6"/>
+    <ellipse cx="190" cy="134" rx="18" ry="14" fill="#09090b" opacity="0.6"/>
+
+    <!-- ============================================== -->
+    <!-- OJOS DEMACRADOS: OJO IZQUIERDO CON VENAS ROJAS Y OJO DERECHO HINCHADO MORADO -->
+    <!-- ============================================== -->
+    <!-- OJO IZQUIERDO (Mirando a la izquierda): DESORBITADO CON VENAS ROJAS -->
+    <g id="bloodshotEye">
+      <ellipse cx="126" cy="122" rx="19" ry="24" fill="#fef08a" stroke="#18181b" stroke-width="3"/>
+      <!-- VENAS ROJAS INTENSAS MUY MARCADAS -->
+      <path d="M 112 110 Q 118 116 122 120" stroke="#dc2626" stroke-width="1.8" fill="none"/>
+      <path d="M 116 113 Q 115 119 119 123" stroke="#ef4444" stroke-width="1.4" fill="none"/>
+      <path d="M 136 106 Q 132 114 130 119" stroke="#dc2626" stroke-width="1.8" fill="none"/>
+      <path d="M 142 118 Q 135 122 130 123" stroke="#ef4444" stroke-width="1.4" fill="none"/>
+      <path d="M 118 138 Q 123 131 125 126" stroke="#dc2626" stroke-width="1.6" fill="none"/>
+      <path d="M 136 136 Q 131 130 128 126" stroke="#ef4444" stroke-width="1.4" fill="none"/>
+      <!-- Pupila pequeña dilatada temblando -->
+      <circle cx="127" cy="122" r="5" fill="#09090b"/>
+      <circle cx="128" cy="120" r="1.5" fill="#ffffff"/>
+      <!-- Ceja alzada chamuscada -->
+      <path d="M 110 98 Q 126 92 142 100" stroke="#09090b" stroke-width="4.5" stroke-linecap="round" fill="none"/>
+    </g>
+
+    <!-- OJO DERECHO: ¡OJO HINCHADO, CERRADO Y MORADO CON MORETÓN! -->
+    <g id="swollenBlackEye">
+      <!-- Moretón morado / negro enorme alrededor de la cuenca -->
+      <ellipse cx="174" cy="122" rx="24" ry="26" fill="#3b0764" opacity="0.8"/>
+      <ellipse cx="174" cy="122" rx="20" ry="22" fill="#581c87" opacity="0.75"/>
+      <ellipse cx="174" cy="122" rx="16" ry="18" fill="#701a75" opacity="0.6"/>
+
+      <!-- Párpado gigante totalmente hinchado y cerrado en una rendijita temblorosa -->
+      <ellipse cx="174" cy="121" rx="18" ry="14" fill="#a21caf" stroke="#18181b" stroke-width="2.5"/>
+      <!-- Rajita o costura del ojo hinchado cerrado -->
+      <path d="M 160 122 Q 174 126 188 120" stroke="#18181b" stroke-width="3" stroke-linecap="round" fill="none"/>
+      <!-- Gota de lágrima de dolor cómica -->
+      <path d="M 188 122 Q 194 128 190 134 Q 186 128 188 122 Z" fill="#38bdf8"/>
+      <!-- Ceja caída adolorida -->
+      <path d="M 158 106 Q 172 110 188 116" stroke="#09090b" stroke-width="4.5" stroke-linecap="round" fill="none"/>
+    </g>
+
+    <!-- ============================================== -->
+    <!-- HOCICO DE COYOTE CON QUEMADURAS Y BIGOTES TORCIDOS -->
+    <!-- ============================================== -->
+    <path d="M 132 140 L 150 178 L 168 140 Z" fill="#b45309" stroke="#18181b" stroke-width="2.5"/>
+    
+    <!-- Narizota negra de perro/coyote con brillo y hollín -->
+    <ellipse cx="150" cy="178" rx="16" ry="10" fill="#09090b" stroke="#27272a" stroke-width="2"/>
+    <ellipse cx="146" cy="176" rx="4.5" ry="2.5" fill="#71717a"/>
+
+    <!-- Bigotes chamuscados en zigzag -->
+    <path d="M 108 152 Q 88 148 72 158" stroke="#09090b" stroke-width="2.8" stroke-linecap="round" fill="none"/>
+    <path d="M 110 162 Q 86 168 76 178" stroke="#09090b" stroke-width="2.8" stroke-linecap="round" fill="none"/>
+    <path d="M 192 152 Q 212 148 228 158" stroke="#09090b" stroke-width="2.8" stroke-linecap="round" fill="none"/>
+    <path d="M 190 162 Q 214 168 224 178" stroke="#09090b" stroke-width="2.8" stroke-linecap="round" fill="none"/>
+
+    <!-- BOCA CHUSCA TORCIDA CON LENGUA COLGANDO Y DIENTE ROTO -->
+    <path d="M 126 182 Q 150 206 174 182 Q 150 192 126 182 Z" fill="#09090b" stroke="#18181b" stroke-width="2.5"/>
     <!-- Diente chueco solitario -->
-    <rect x="94" y="167" width="5" height="5" rx="1" fill="#fef08a" stroke="#78350f" stroke-width="1"/>
+    <rect x="136" y="184" width="6" height="6" rx="1" fill="#fef08a" stroke="#78350f" stroke-width="1.2"/>
+    <!-- Lengua colgando desmayada -->
+    <path d="M 144 188 C 142 204 154 208 158 206 C 160 198 156 190 151 188 Z" fill="#f43f5e" stroke="#9f1239" stroke-width="1.8"/>
 
-    <!-- BANDERITA BLANCA DE "¡FUE HORRIBLE!" / "HELP!" SOSTENIDA CON LA PATA -->
-    <g transform="translate(142, 130) rotate(12)">
-      <!-- Palito quemado -->
-      <line x1="0" y1="50" x2="0" y2="0" stroke="#78350f" stroke-width="3" stroke-linecap="round"/>
-      <!-- Banderita blanca rota y quemada -->
-      <path d="M 0 0 L 46 6 L 40 18 L 46 28 L 0 24 Z" fill="#f4f4f5" stroke="#18181b" stroke-width="1.8"/>
-      <!-- Texto cómico en la banderita -->
-      <text x="5" y="17" font-family="'Impact', 'Arial Black', sans-serif" font-size="11" font-weight="900" fill="#dc2626">HELP!</text>
-      <!-- Esquina quemada de la banderita -->
-      <path d="M 38 4 Q 46 6 42 14 Z" fill="#09090b"/>
-    </g>
-
-    <!-- ESTRELLITAS DE MAREO GIRANDO SOBRE LA CABEZA -->
-    <!-- Estrellita 1 -->
-    <path d="M 38 68 L 41 74 L 47 75 L 42 79 L 44 85 L 38 82 L 32 85 L 34 79 L 29 75 L 35 74 Z" 
-          fill="#facc15" stroke="#ca8a04" stroke-width="1"/>
-    <!-- Estrellita 2 -->
-    <path d="M 180 72 L 182 77 L 188 78 L 183 82 L 185 87 L 180 84 L 175 87 L 177 82 L 172 78 L 178 77 Z" 
-          fill="#facc15" stroke="#ca8a04" stroke-width="1"/>
-    <!-- Estrellita 3 -->
-    <path d="M 108 38 L 110 42 L 115 43 L 111 46 L 113 51 L 108 48 L 104 51 L 105 46 L 101 43 L 106 42 Z" 
-          fill="#facc15" stroke="#ca8a04" stroke-width="1"/>
-    <!-- Espiral de mareo / órbita -->
-    <path d="M 34 80 Q 105 45 180 82" stroke="#fde047" stroke-width="1.5" stroke-dasharray="3,3" fill="none" opacity="0.8"/>
+    <!-- ============================================== -->
+    <!-- ESTRELLITAS DE MAREO GIRANDO ALREDEDOR DE LA CABEZA -->
+    <!-- ============================================== -->
+    <!-- Estrellita 1 (Izquierda) -->
+    <path d="M 68 76 L 72 84 L 80 85 L 74 91 L 76 99 L 68 95 L 60 99 L 62 91 L 56 85 L 64 84 Z" 
+          fill="#facc15" stroke="#ca8a04" stroke-width="1.5"/>
+    <!-- Estrellita 2 (Derecha) -->
+    <path d="M 230 78 L 233 84 L 241 85 L 235 90 L 237 98 L 230 94 L 223 98 L 225 90 L 219 85 L 227 84 Z" 
+          fill="#facc15" stroke="#ca8a04" stroke-width="1.5"/>
+    <!-- Estrellita 3 (Arriba del chichón) -->
+    <path d="M 148 44 L 151 49 L 157 50 L 152 54 L 154 60 L 148 57 L 142 60 L 144 54 L 139 50 L 145 49 Z" 
+          fill="#facc15" stroke="#ca8a04" stroke-width="1.5"/>
+    <!-- Órbita de mareo / espiral dorada -->
+    <path d="M 60 92 Q 150 48 240 94" stroke="#fde047" stroke-width="2" stroke-dasharray="4,4" fill="none" opacity="0.85"/>
   </g>
 </svg>

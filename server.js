@@ -191,7 +191,7 @@ function createInitialRoom(roomId, hostSocketId) {
     round: 0,
     gameRate: 5, // Valor de cada partida ganada (pesos)
     penaltyPerPass: 1, // Valor de aportación / penalización por cada paso (monedas/puntos)
-    players: [], // { socketId, id, playerId, clientId, name, avatar, seat, isBot, ready, hand: [], passesTotal: 0, passesRound: 0, wins: 0, losses: 0, hasLeft: false, points: 0, isDisconnected: false }
+    players: [], // { socketId, id, playerId, clientId, name, avatar, seat, isBot, ready, hand: [], passesTotal: 0, passesRound: 0, forcedPassesTotal: 0, forcedPassesRound: 0, wins: 0, losses: 0, hasLeft: false, points: 0, isDisconnected: false }
     board: [], // Fichas jugadas en la mesa
     leftEnd: null,
     rightEnd: null,
@@ -200,7 +200,9 @@ function createInitialRoom(roomId, hostSocketId) {
     starterSeat: 0,
     history: [], // Historial de partidas del cuaderno
     log: [],
-    lastActionId: null
+    lastActionId: null,
+    lastTilePlayedBy: null,
+    passTransactions: [] // { round, timestamp, payerSeat, payerName, forcerSeat, forcerName, amount }
   };
 }
 
@@ -223,6 +225,8 @@ function getSafeRoomData(room, requesterSocketId) {
     history: room.history,
     finalBalance: room.finalBalance || null,
     disconnectedSeatWaiting: (disconnectedSeatWaiting !== undefined) ? disconnectedSeatWaiting : null,
+    lastTilePlayedBy: room.lastTilePlayedBy || null,
+    passTransactions: room.passTransactions || [],
     players: room.players.map(p => ({
       id: p.id,
       playerId: p.playerId || p.clientId,
@@ -234,6 +238,8 @@ function getSafeRoomData(room, requesterSocketId) {
       tileCount: p.hand ? p.hand.length : 0,
       passesTotal: p.passesTotal || 0,
       passesRound: p.passesRound || 0,
+      forcedPassesTotal: p.forcedPassesTotal || 0,
+      forcedPassesRound: p.forcedPassesRound || 0,
       wins: p.wins || 0,
       losses: p.losses || 0,
       hasLeft: p.hasLeft || false,
@@ -280,15 +286,17 @@ function startRound(room) {
   room.leftEnd = null;
   room.rightEnd = null;
   room.consecutivePasses = 0;
+  room.lastTilePlayedBy = null;
 
   // Limpiar manos previas
-  room.players.forEach(p => { p.hand = []; p.passesRound = 0; });
+  room.players.forEach(p => { p.hand = []; p.passesRound = 0; p.forcedPassesRound = 0; });
 
   // Barajar y repartir 7 fichas a cada participante activo (modalidad Bloqueo sin pozo)
   const deck = shuffle(generateDominoSet());
   activePlayers.forEach((p, idx) => {
     p.hand = deck.slice(idx * 7, (idx + 1) * 7);
     p.passesRound = 0;
+    p.forcedPassesRound = 0;
   });
 
   // Determinar quién inicia:
@@ -576,9 +584,34 @@ function handlePassTurn(room, player) {
   player.passesRound = (player.passesRound || 0) + 1;
   room.consecutivePasses += 1;
 
+  // REGLA: Los pases se pagan ÚNICAMENTE a la persona que hizo pasar a la otra persona
+  // Quien tiró la última ficha antes de este pase es quien provocó el pase
+  const forcer = room.lastTilePlayedBy;
+  let forcerPlayer = null;
+  if (forcer && forcer.seat !== player.seat) {
+    forcerPlayer = room.players.find(p => p.seat === forcer.seat);
+    if (forcerPlayer) {
+      forcerPlayer.forcedPassesTotal = (forcerPlayer.forcedPassesTotal || 0) + 1;
+      forcerPlayer.forcedPassesRound = (forcerPlayer.forcedPassesRound || 0) + 1;
+    }
+
+    if (!room.passTransactions) room.passTransactions = [];
+    room.passTransactions.push({
+      round: room.round,
+      timestamp: getMexicoTime(),
+      payerSeat: player.seat,
+      payerName: player.name,
+      forcerSeat: forcer.seat,
+      forcerName: forcer.name,
+      amount: (typeof room.penaltyPerPass === 'number') ? room.penaltyPerPass : 1
+    });
+  }
+
   io.to(room.id).emit('player_passed', {
     seat: player.seat,
     playerName: player.name,
+    forcerSeat: forcer ? forcer.seat : null,
+    forcerName: forcer ? forcer.name : null,
     passesTotal: player.passesTotal,
     consecutivePasses: room.consecutivePasses
   });
@@ -649,6 +682,8 @@ function handleRoundEnd(room, outcome) {
       remainingTiles: handTiles.length,
       passesRound: p.passesRound || 0,
       passesTotal: p.passesTotal || 0,
+      forcedPassesRound: p.forcedPassesRound || 0,
+      forcedPassesTotal: p.forcedPassesTotal || 0,
       hand: handTiles,
       handText: handText,
       isWinner: winner ? p.seat === winner.seat : false,
@@ -702,6 +737,7 @@ function calculateSessionBalance(room) {
     wins: p.wins || 0,
     losses: p.losses || 0,
     passesTotal: p.passesTotal || 0,
+    forcedPassesTotal: p.forcedPassesTotal || 0,
     points: p.points || 0,
     hasLeft: p.hasLeft || false
   }));
@@ -738,50 +774,79 @@ function calculateSessionBalance(room) {
     }
   }
 
-  // 2. Balance de Pasos y Dinero Extra (cada pase de diferencia vale $1 peso)
-  const rankedByPasses = [...players].sort((a, b) => a.passesTotal - b.passesTotal);
-  const minPassPlayer = rankedByPasses[0];
-  const maxPassPlayer = rankedByPasses[rankedByPasses.length - 1];
+  // 2. Balance de Pasos y Dinero Extra
+  // REGLA SOLICITADA: Los pases se pagan ÚNICAMENTE a la persona que hizo pasar a la otra persona
+  const passTransactions = room.passTransactions || [];
+  const directPasses = {};
+  players.forEach(p1 => {
+    directPasses[p1.name] = {};
+    players.forEach(p2 => {
+      directPasses[p1.name][p2.name] = 0;
+    });
+  });
+
+  passTransactions.forEach(t => {
+    if (t.forcerName && t.payerName && directPasses[t.forcerName] && directPasses[t.forcerName][t.payerName] !== undefined) {
+      directPasses[t.forcerName][t.payerName] += 1;
+    }
+  });
+
+  // Ranking ordenado por mejor rendimiento en pases (más pases provocados a otros y menos pases sufridos)
+  const rankedByPasses = [...players].sort((a, b) => {
+    const netA = (a.forcedPassesTotal || 0) - (a.passesTotal || 0);
+    const netB = (b.forcedPassesTotal || 0) - (b.passesTotal || 0);
+    return netB - netA;
+  });
 
   const passSettlements = [];
-  if (players.length >= 2) {
-    if (players.length === 2) {
-      const p1 = rankedByPasses[0];
-      const p2 = rankedByPasses[1];
-      const diff = p2.passesTotal - p1.passesTotal;
-      const extraMoney = diff * penaltyPerPass;
-      passSettlements.push({
-        receiver: p1.name,
-        payer: p2.name,
-        receiverPasses: p1.passesTotal,
-        payerPasses: p2.passesTotal,
-        diffPasses: diff,
-        amount: extraMoney,
-        summaryText: diff > 0
-          ? `${p1.name} recibe $${extraMoney} pesos de ${p2.name} (diferencia de ${diff} pase(s) menos a $${penaltyPerPass} c/u)`
-          : `Ambos jugadores pasaron la misma cantidad de veces (${p1.passesTotal} pases)`
-      });
-    } else {
-      for (let i = 1; i < rankedByPasses.length; i++) {
-        const pMore = rankedByPasses[i];
-        const diff = pMore.passesTotal - minPassPlayer.passesTotal;
-        const amount = diff * penaltyPerPass;
+  for (let i = 0; i < players.length; i++) {
+    for (let j = i + 1; j < players.length; j++) {
+      const pA = players[i];
+      const pB = players[j];
+      const aForcedB = directPasses[pA.name] ? (directPasses[pA.name][pB.name] || 0) : 0;
+      const bForcedA = directPasses[pB.name] ? (directPasses[pB.name][pA.name] || 0) : 0;
+      const diff = aForcedB - bForcedA;
+      const amount = Math.abs(diff) * penaltyPerPass;
+
+      if (diff > 0) {
         passSettlements.push({
-          receiver: minPassPlayer.name,
-          payer: pMore.name,
-          receiverPasses: minPassPlayer.passesTotal,
-          payerPasses: pMore.passesTotal,
+          receiver: pA.name,
+          payer: pB.name,
+          aForcedB,
+          bForcedA,
           diffPasses: diff,
-          amount: amount,
-          summaryText: diff > 0
-            ? `${minPassPlayer.name} recibe $${amount} pesos de ${pMore.name} (${pMore.passesTotal} vs ${minPassPlayer.passesTotal} pases, dif: ${diff} a $${penaltyPerPass} c/u)`
-            : `${minPassPlayer.name} y ${pMore.name} empataron en pases (${minPassPlayer.passesTotal})`
+          amount,
+          summaryText: bForcedA > 0
+            ? `${pB.name} paga $${amount} pesos a ${pA.name} (${pA.name} hizo pasar ${aForcedB} vez/veces a ${pB.name}; ${pB.name} hizo pasar ${bForcedA} vez/veces a ${pA.name}; neto: ${diff} pase(s) a $${penaltyPerPass} c/u)`
+            : `${pB.name} paga $${amount} pesos a ${pA.name} (${pA.name} hizo pasar ${aForcedB} vez/veces a ${pB.name} a $${penaltyPerPass} c/u)`
+        });
+      } else if (diff < 0) {
+        passSettlements.push({
+          receiver: pB.name,
+          payer: pA.name,
+          aForcedB,
+          bForcedA,
+          diffPasses: Math.abs(diff),
+          amount,
+          summaryText: aForcedB > 0
+            ? `${pA.name} paga $${amount} pesos a ${pB.name} (${pB.name} hizo pasar ${bForcedA} vez/veces a ${pA.name}; ${pA.name} hizo pasar ${aForcedB} vez/veces a ${pB.name}; neto: ${Math.abs(diff)} pase(s) a $${penaltyPerPass} c/u)`
+            : `${pA.name} paga $${amount} pesos a ${pB.name} (${pB.name} hizo pasar ${bForcedA} vez/veces a ${pA.name} a $${penaltyPerPass} c/u)`
+        });
+      } else if (aForcedB > 0) {
+        passSettlements.push({
+          receiver: 'Ambos',
+          payer: 'Ambos',
+          aForcedB,
+          bForcedA,
+          diffPasses: 0,
+          amount: 0,
+          summaryText: `${pA.name} y ${pB.name} quedaron a mano en pases (ambos se hicieron pasar ${aForcedB} vez/veces)`
         });
       }
     }
   }
 
-  // 3. Resumen financiero total consolidado (Juegos $5 pesos + Pases $1 peso)
+  // 3. Resumen financiero total consolidado (Juegos $5 pesos + Pases $1 peso pagados solo a quien hizo pasar)
   const netFinancialSummary = players.map(p => {
     let winNet = 0;
     players.forEach(other => {
@@ -793,7 +858,9 @@ function calculateSessionBalance(room) {
     let passNet = 0;
     players.forEach(other => {
       if (other.name !== p.name) {
-        passNet += (other.passesTotal - p.passesTotal) * penaltyPerPass;
+        const iForcedOther = directPasses[p.name] ? (directPasses[p.name][other.name] || 0) : 0;
+        const otherForcedMe = directPasses[other.name] ? (directPasses[other.name][p.name] || 0) : 0;
+        passNet += (iForcedOther - otherForcedMe) * penaltyPerPass;
       }
     });
 
@@ -805,6 +872,7 @@ function calculateSessionBalance(room) {
       wins: p.wins,
       losses: p.losses,
       passesTotal: p.passesTotal,
+      forcedPassesTotal: p.forcedPassesTotal || 0,
       points: p.points,
       winNet,
       passNet,
@@ -821,13 +889,27 @@ function calculateSessionBalance(room) {
   if (players.length === 2) {
     const pA = netFinancialSummary[0];
     const pB = netFinancialSummary[1];
+    const aForcedB = directPasses[pA.name] ? (directPasses[pA.name][pB.name] || 0) : 0;
+    const bForcedA = directPasses[pB.name] ? (directPasses[pB.name][pA.name] || 0) : 0;
+    const passDiffAB = aForcedB - bForcedA;
+
     if (pA.grandTotal > pB.grandTotal) {
       // pB le paga a pA
       const totalAmount = pA.grandTotal;
       const winPart = (pA.wins - pB.wins) * gameRate;
-      const passPart = (pB.passesTotal - pA.passesTotal) * penaltyPerPass;
+      const passPart = pA.passNet;
       primaryPaymentHeadline = `${pB.name} debe pagarle $${totalAmount} pesos a ${pA.name}`;
-      primaryPaymentBreakdown = `Desglose: $${winPart} pesos por ${pA.wins - pB.wins} juego(s) ganados de ventaja ($${gameRate} c/u) + $${passPart} pesos por ${pB.passesTotal - pA.passesTotal} pase(s) de diferencia ($${penaltyPerPass} c/u)`;
+
+      let passText = '';
+      if (passPart > 0) {
+        passText = `+ $${passPart} pesos por ${passDiffAB} pase(s) que le provocó (${aForcedB} vs ${bForcedA} a $${penaltyPerPass} c/u)`;
+      } else if (passPart < 0) {
+        passText = `- $${Math.abs(passPart)} pesos que le descontó por ${Math.abs(passDiffAB)} pase(s) que ${pB.name} le provocó a ${pA.name}`;
+      } else {
+        passText = `+ $0 pesos de pases (quedaron a mano en pases)`;
+      }
+
+      primaryPaymentBreakdown = `Desglose: $${winPart} pesos por ${pA.wins - pB.wins} juego(s) ganados de ventaja ($${gameRate} c/u) ${passText}`;
       finalPayments.push({
         payer: pB.name,
         receiver: pA.name,
@@ -841,9 +923,19 @@ function calculateSessionBalance(room) {
       // pA le paga a pB
       const totalAmount = pB.grandTotal;
       const winPart = (pB.wins - pA.wins) * gameRate;
-      const passPart = (pA.passesTotal - pB.passesTotal) * penaltyPerPass;
+      const passPart = pB.passNet;
       primaryPaymentHeadline = `${pA.name} debe pagarle $${totalAmount} pesos a ${pB.name}`;
-      primaryPaymentBreakdown = `Desglose: $${winPart} pesos por ${pB.wins - pA.wins} juego(s) ganados de ventaja ($${gameRate} c/u) + $${passPart} pesos por ${pA.passesTotal - pB.passesTotal} pase(s) de diferencia ($${penaltyPerPass} c/u)`;
+
+      let passText = '';
+      if (passPart > 0) {
+        passText = `+ $${passPart} pesos por ${bForcedA - aForcedB} pase(s) que le provocó (${bForcedA} vs ${aForcedB} a $${penaltyPerPass} c/u)`;
+      } else if (passPart < 0) {
+        passText = `- $${Math.abs(passPart)} pesos que le descontó por ${Math.abs(bForcedA - aForcedB)} pase(s) que ${pA.name} le provocó a ${pB.name}`;
+      } else {
+        passText = `+ $0 pesos de pases (quedaron a mano en pases)`;
+      }
+
+      primaryPaymentBreakdown = `Desglose: $${winPart} pesos por ${pB.wins - pA.wins} juego(s) ganados de ventaja ($${gameRate} c/u) ${passText}`;
       finalPayments.push({
         payer: pA.name,
         receiver: pB.name,
@@ -855,7 +947,7 @@ function calculateSessionBalance(room) {
       });
     } else {
       primaryPaymentHeadline = `Ambos jugadores quedaron a mano ($0 pesos). ¡Empate total!`;
-      primaryPaymentBreakdown = `(Juegos: ${pA.wins} vs ${pB.wins} | Pases: ${pA.passesTotal} vs ${pB.passesTotal})`;
+      primaryPaymentBreakdown = `(Juegos: ${pA.wins} vs ${pB.wins} | Pases provocados: ${pA.name} causó ${aForcedB} vs ${pB.name} causó ${bForcedA})`;
       finalPayments.push({
         payer: 'Nadie',
         receiver: 'Nadie',
@@ -865,7 +957,7 @@ function calculateSessionBalance(room) {
       });
     }
   } else {
-    // Para 3 o 4 jugadores
+    // Para 3 o 4 jugadores: Liquidación directa de deudas por juegos y pases directos
     const debtors = netFinancialSummary.filter(p => p.grandTotal < 0).map(p => ({ ...p, owe: Math.abs(p.grandTotal) }));
     const creditors = netFinancialSummary.filter(p => p.grandTotal > 0).map(p => ({ ...p, claim: p.grandTotal }));
 
@@ -890,7 +982,7 @@ function calculateSessionBalance(room) {
 
     if (finalPayments.length > 0) {
       primaryPaymentHeadline = finalPayments.map(fp => fp.summaryText).join(' • ');
-      primaryPaymentBreakdown = `(Valores de liquidación: Cada juego vale $${gameRate} pesos | Cada pase vale $${penaltyPerPass} peso)`;
+      primaryPaymentBreakdown = `(Valores de liquidación: Cada juego vale $${gameRate} pesos | Los pases se pagan a $${penaltyPerPass} peso solo a quien hizo pasar a la otra persona)`;
     } else {
       primaryPaymentHeadline = 'Todos los jugadores terminaron a mano ($0 pesos).';
       primaryPaymentBreakdown = '';
@@ -1855,10 +1947,14 @@ io.on('connection', (socket) => {
     room.rightEnd = null;
     room.consecutivePasses = 0;
     room.history = [];
+    room.lastTilePlayedBy = null;
+    room.passTransactions = [];
     room.players.forEach(p => {
       p.hand = [];
       p.passesTotal = 0;
       p.passesRound = 0;
+      p.forcedPassesTotal = 0;
+      p.forcedPassesRound = 0;
       p.wins = 0;
       p.losses = 0;
       p.hasLeft = false;
@@ -1989,10 +2085,14 @@ io.on('connection', (socket) => {
     room.consecutivePasses = 0;
     room.history = [];
     room.finalBalance = null;
+    room.lastTilePlayedBy = null;
+    room.passTransactions = [];
     room.players.forEach(p => {
       p.hand = [];
       p.passesTotal = 0;
       p.passesRound = 0;
+      p.forcedPassesTotal = 0;
+      p.forcedPassesRound = 0;
       p.wins = 0;
       p.losses = 0;
       p.hasLeft = false;

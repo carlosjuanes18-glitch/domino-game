@@ -471,9 +471,11 @@ function savePushSubscription(playerId, subscription) {
   if (!db.pushSubscriptions[playerId]) {
     db.pushSubscriptions[playerId] = [];
   }
-  // Evitar duplicados del mismo endpoint
-  const exists = db.pushSubscriptions[playerId].some(s => s.endpoint === subscription.endpoint);
-  if (!exists) {
+  // Actualizar si ya existía el mismo endpoint o añadir si es nuevo
+  const existingIdx = db.pushSubscriptions[playerId].findIndex(s => s.endpoint === subscription.endpoint);
+  if (existingIdx !== -1) {
+    db.pushSubscriptions[playerId][existingIdx] = subscription;
+  } else {
     db.pushSubscriptions[playerId].push(subscription);
   }
   // Remover este endpoint de otros IDs previos en el mismo dispositivo
@@ -484,10 +486,56 @@ function savePushSubscription(playerId, subscription) {
   });
   saveDatabase();
   console.log(`[Push] Suscripción guardada para ${playerId}. Dispositivos activos: ${db.pushSubscriptions[playerId].length}`);
+
+  // Persistir en Google Sheets para sobrevivir reinicios y despliegues en Render
+  if (googleSheets.isConfigured()) {
+    googleSheets.savePushSubscription(playerId, subscription).catch(err => {
+      console.warn('[Push] No se pudo respaldar suscripción en Google Sheets:', err.message);
+    });
+  }
+}
+
+let lastPushSheetSyncAt = 0;
+async function syncPushSubscriptionsFromGoogleSheets(force = false) {
+  if (!googleSheets.isConfigured()) return { synced: 0, reason: 'not_configured' };
+  const now = Date.now();
+  if (!force && (now - lastPushSheetSyncAt) < 15000) {
+    return { synced: 0, skipped: true };
+  }
+  lastPushSheetSyncAt = now;
+  try {
+    const sheetMap = await googleSheets.loadPushSubscriptions();
+    if (!db.pushSubscriptions) db.pushSubscriptions = {};
+    let added = 0;
+    Object.keys(sheetMap).forEach(pId => {
+      const subs = sheetMap[pId];
+      if (!Array.isArray(subs) || subs.length === 0) return;
+      if (!db.pushSubscriptions[pId]) db.pushSubscriptions[pId] = [];
+      subs.forEach(sub => {
+        if (sub && sub.endpoint && !db.pushSubscriptions[pId].some(s => s.endpoint === sub.endpoint)) {
+          db.pushSubscriptions[pId].push(sub);
+          added++;
+        }
+      });
+    });
+    if (added > 0) {
+      saveDatabase();
+      console.log(`[Google Sheets] Sincronizadas ${added} suscripciones Web Push desde Google Sheets.`);
+    }
+    return { synced: added };
+  } catch (err) {
+    console.error('[Google Sheets] Error sincronizando PushSubscriptions:', err.message);
+    return { synced: 0, error: err.message };
+  }
 }
 
 async function sendPushNotification(playerId, payload) {
-  const subs = db.pushSubscriptions ? db.pushSubscriptions[playerId] : null;
+  let subs = db.pushSubscriptions ? db.pushSubscriptions[playerId] : null;
+  if ((!subs || subs.length === 0) && googleSheets.isConfigured()) {
+    // Reintentar cargar desde Google Sheets por si el servidor se reinició recientemente
+    await syncPushSubscriptionsFromGoogleSheets(true);
+    subs = db.pushSubscriptions ? db.pushSubscriptions[playerId] : null;
+  }
   if (!subs || subs.length === 0) {
     console.log(`[Push] Sin dispositivos suscritos para jugador ${playerId}`);
     return false;
@@ -499,7 +547,10 @@ async function sendPushNotification(playerId, payload) {
   for (let i = 0; i < subs.length; i++) {
     const sub = subs[i];
     try {
-      await webpush.sendNotification(sub, JSON.stringify(payload));
+      await webpush.sendNotification(sub, JSON.stringify(payload), {
+        TTL: 3600,
+        urgency: 'high'
+      });
       sentAny = true;
       console.log(`[Push] Notificación enviada con éxito a ${playerId}`);
     } catch (err) {
@@ -515,6 +566,11 @@ async function sendPushNotification(playerId, payload) {
   if (toRemove.length > 0) {
     db.pushSubscriptions[playerId] = subs.filter(s => !toRemove.includes(s.endpoint));
     saveDatabase();
+    if (googleSheets.isConfigured()) {
+      toRemove.forEach(ep => {
+        googleSheets.removePushSubscription(ep).catch(() => {});
+      });
+    }
   }
   return sentAny;
 }
@@ -647,6 +703,7 @@ module.exports = {
   respondInvitation,
   savePushSubscription,
   sendPushNotification,
+  syncPushSubscriptionsFromGoogleSheets,
   saveRoomsToDisk,
   loadRoomsFromDisk,
   syncFriendshipsFromGoogleSheets,

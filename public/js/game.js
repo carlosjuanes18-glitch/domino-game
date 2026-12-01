@@ -3409,6 +3409,17 @@
               pushStatusText.textContent = 'Avisos de partidas activados';
               if (pushIcon) pushIcon.textContent = '✅';
             }
+            if (sub && myPlayerId) {
+              const subJson = sub.toJSON ? sub.toJSON() : sub;
+              fetch('/api/push/subscribe', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ playerId: myPlayerId, subscription: subJson })
+              }).catch(() => {});
+              if (socket && socket.connected) {
+                socket.emit('sync_push_subscription', { playerId: myPlayerId, subscription: subJson });
+              }
+            }
           });
         }
       }).catch(err => {
@@ -3738,16 +3749,25 @@
   const btnEnablePushBanner = document.getElementById('btnEnablePushBanner');
 
   function checkPushPromptBanner() {
-    if (!pushPromptBanner) return;
-    if ('Notification' in window && Notification.permission === 'default') {
-      pushPromptBanner.classList.remove('hidden');
-    } else {
-      pushPromptBanner.classList.add('hidden');
+    const needsPerm = ('Notification' in window && Notification.permission === 'default');
+    if (pushPromptBanner) {
+      if (needsPerm) pushPromptBanner.classList.remove('hidden');
+      else pushPromptBanner.classList.add('hidden');
+    }
+    if (btnTogglePushNotifications) {
+      if (needsPerm) {
+        btnTogglePushNotifications.classList.add('!bg-amber-950/90', '!border-amber-400', '!text-amber-200', 'animate-pulse');
+      } else {
+        btnTogglePushNotifications.classList.remove('!bg-amber-950/90', '!border-amber-400', '!text-amber-200', 'animate-pulse');
+      }
     }
   }
 
   function hidePushPromptBanner() {
     if (pushPromptBanner) pushPromptBanner.classList.add('hidden');
+    if (btnTogglePushNotifications) {
+      btnTogglePushNotifications.classList.remove('!bg-amber-950/90', '!border-amber-400', '!text-amber-200', 'animate-pulse');
+    }
   }
 
   if (btnEnablePushBanner) {
@@ -3755,6 +3775,14 @@
       window.soundManager.playTileClick();
       await setupWebPush(false);
     });
+  }
+
+  function uint8ArraysEqual(a, b) {
+    if (!a || !b || a.length !== b.length) return false;
+    for (let i = 0; i < a.length; i++) {
+      if (a[i] !== b[i]) return false;
+    }
+    return true;
   }
 
   async function setupWebPush(silent = false) {
@@ -3788,6 +3816,15 @@
       const convertedVapidKey = urlBase64ToUint8Array(publicKey);
       let subscription = await reg.pushManager.getSubscription();
 
+      // Si ya existe suscripción pero con otra clave VAPID del servidor, renovarla automáticamente
+      if (subscription && subscription.options && subscription.options.applicationServerKey) {
+        const existingKey = new Uint8Array(subscription.options.applicationServerKey);
+        if (!uint8ArraysEqual(existingKey, convertedVapidKey)) {
+          await subscription.unsubscribe().catch(() => {});
+          subscription = null;
+        }
+      }
+
       if (!subscription) {
         try {
           subscription = await reg.pushManager.subscribe({
@@ -3806,11 +3843,15 @@
       }
 
       if (subscription && myPlayerId) {
+        const subJson = subscription.toJSON ? subscription.toJSON() : subscription;
         await fetch('/api/push/subscribe', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ playerId: myPlayerId, subscription })
+          body: JSON.stringify({ playerId: myPlayerId, subscription: subJson })
         });
+        if (socket && socket.connected) {
+          socket.emit('sync_push_subscription', { playerId: myPlayerId, subscription: subJson });
+        }
       }
 
       const pushStatusText = document.getElementById('pushStatusText');
@@ -3991,8 +4032,10 @@
     } catch (e) {}
   }
 
-  // Disparar notificación del sistema para que el lanzador de Android / Windows pinte el número en el icono de la app
-  function showSystemNotification(title, body, url = '/') {
+  // Disparar notificación del sistema para que el lanzador de Android / Windows pinte el número/nubecita en el icono de la app
+  function showSystemNotification(title, body, url = '/', badgeCount = 1) {
+    const count = Math.max(1, Number(badgeCount) || 1);
+    updateAppIconBadge(count);
     if (!('Notification' in window)) return;
     if (Notification.permission === 'granted') {
       const uniqueTag = 'domino-invite-' + Date.now();
@@ -4233,6 +4276,8 @@
       }
 
       // Enviar invitaciones a los amigos seleccionados
+      const senderNameNow = document.getElementById('inputPlayerName')?.value?.trim() || localStorage.getItem('domino_player_name') || 'Jugador';
+      const senderAvNow = (typeof selectedAvatar !== 'undefined' && selectedAvatar) ? selectedAvatar : (localStorage.getItem('domino_selected_avatar') || 'avatar_1');
       const selectedNames = [];
       if (selectedFriendIds.size > 0) {
         selectedFriendIds.forEach(friendId => {
@@ -4241,6 +4286,8 @@
 
           socket.emit('send_game_invite', {
             fromId: myPlayerId,
+            fromName: senderNameNow,
+            fromAvatar: senderAvNow,
             toId: friendId,
             roomId: targetRoom
           });
@@ -4360,6 +4407,8 @@
 
     socket.emit('send_game_invite', {
       fromId: myPlayerId,
+      fromName: nameInput,
+      fromAvatar: av,
       toId: friendId,
       roomId: targetRoom
     });
@@ -4389,15 +4438,19 @@
   });
 
   socket.on('game_invitation_received', (data) => {
-    if (!pendingInvitations.some(inv => (inv.invitation?.id || inv.id) === (data.invitation?.id || data.id))) {
+    const invId = data.invitation?.id || data.id || '';
+    if (!pendingInvitations.some(inv => (inv.invitation?.id || inv.id) === invId)) {
       pendingInvitations.push(data);
     }
     updateFriendsBadges();
     showGameInviteModal(data);
+    const notifUrl = invId ? `/?room=${data.roomId}&invite=${invId}` : `/?room=${data.roomId}`;
+    const totalPending = Math.max(1, pendingInvitations.length + pendingRequests.length);
     showSystemNotification(
       '🀫 ¡Invitación a jugar Dominó!',
       `${data.fromName || 'Un amigo'} te ha invitado a jugar en la mesa ${data.roomId || ''}`,
-      `/?room=${data.roomId}`
+      notifUrl,
+      totalPending
     );
   });
 
@@ -4432,6 +4485,7 @@
     }
 
     window.soundManager.playPop();
+    gameInviteModal.style.zIndex = '10050';
     gameInviteModal.classList.remove('hidden');
     gameInviteModal.style.display = 'flex';
   }

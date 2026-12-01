@@ -1,5 +1,5 @@
 // Service Worker para Dominó Clásico - Web Push & PWA
-const CACHE_NAME = 'domino-cache-v60.0';
+const CACHE_NAME = 'domino-cache-v61.0';
 const STATIC_ASSETS = [
   '/',
   '/index.html',
@@ -111,7 +111,7 @@ self.addEventListener('push', (event) => {
     }
   }
 
-  const badgeCount = (typeof data.badge === 'number') ? data.badge : 1;
+  const badgeCount = Math.max(1, (typeof data.badge === 'number') ? data.badge : 1);
   const uniqueTag = (data.data && (data.data.inviteId || data.data.roomId))
     ? `domino-invite-${data.data.inviteId || data.data.roomId}-${Date.now()}`
     : `domino-invite-${Date.now()}`;

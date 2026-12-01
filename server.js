@@ -1173,9 +1173,19 @@ io.on('connection', (socket) => {
     }
   });
 
+  // Sincronización directa de suscripción Web Push por Socket.io (respaldo adicional a REST)
+  socket.on('sync_push_subscription', ({ playerId, subscription }) => {
+    if (playerId && subscription && subscription.endpoint) {
+      storage.savePushSubscription(playerId, subscription);
+    }
+  });
+
   // Invitar a un amigo a jugar
-  socket.on('send_game_invite', async ({ fromId, toId, roomId }) => {
-    const sender = storage.getUser(fromId);
+  socket.on('send_game_invite', async ({ fromId, toId, roomId, fromName, fromAvatar }) => {
+    let sender = storage.getUser(fromId);
+    if (!sender && fromId) {
+      sender = storage.upsertUser(fromId, null, fromName || 'Amigo', fromAvatar || 'avatar_1');
+    }
     if (!sender) return socket.emit('game_invite_result', { ok: false, error: 'Usuario remitente no encontrado' });
 
     let targetRoomId = (roomId || 'MESA-1').toUpperCase().trim();
@@ -1258,8 +1268,8 @@ io.on('connection', (socket) => {
         });
       }
 
-      // Enviar Web Push si la pestaña está cerrada (con número de insignia en el icono)
-      const pendingCount = (storage.getPendingRequests(toId)?.length || 0) + (storage.getPendingInvitations(toId)?.length || 0);
+      // Enviar Web Push siempre (si la pestaña está cerrada o en segundo plano) con insignia numérica en el icono
+      const pendingCount = Math.max(1, (storage.getPendingRequests(toId)?.length || 0) + (storage.getPendingInvitations(toId)?.length || 0));
       storage.sendPushNotification(toId, {
         title: '🀫 ¡Invitación a jugar Dominó!',
         body: `${sender.name} te ha invitado a jugar en la mesa ${targetRoomId}`,
@@ -2186,12 +2196,17 @@ io.on('connection', (socket) => {
 
 server.listen(PORT, () => {
   console.log(`Servidor de Dominó activo en http://localhost:${PORT}`);
-  // Sincronizar amistades persistentes con Google Sheets si las credenciales están configuradas
+  // Sincronizar amistades y suscripciones Web Push persistentes con Google Sheets si las credenciales están configuradas
   if (storage.googleSheets && storage.googleSheets.isConfigured()) {
     storage.syncFriendshipsFromGoogleSheets().then(res => {
       console.log(`[Google Sheets] Inicio de sincronización: ${res.synced} amistades nuevas cargadas (Total: ${res.total}).`);
     }).catch(err => {
-      console.warn('[Google Sheets] No se pudo sincronizar en el arranque:', err.message);
+      console.warn('[Google Sheets] No se pudo sincronizar amistades en el arranque:', err.message);
+    });
+    storage.syncPushSubscriptionsFromGoogleSheets(true).then(res => {
+      console.log(`[Google Sheets] Suscripciones Web Push restauradas: ${res.synced}.`);
+    }).catch(err => {
+      console.warn('[Google Sheets] No se pudo sincronizar PushSubscriptions en el arranque:', err.message);
     });
   } else {
     console.log('[Google Sheets] Variables de entorno no configuradas. Operando con almacenamiento local.');

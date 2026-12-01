@@ -733,6 +733,7 @@
     window.soundManager.stopTimeBomb();
     window.soundManager.stopChampions();
     window.soundManager.stopCurrentIntervention(false);
+    window.soundManager.stopLobbyEyeOfTheTiger();
 
     currentRoom = null;
     mySeat = null;
@@ -923,6 +924,7 @@
 
     // Música de Fondo: Mario Overworld al inicio, y cambia a Underground cuando todos tengan 3 fichas
     if (room.status === 'playing') {
+      window.soundManager.stopLobbyEyeOfTheTiger();
       const activePlayers = room.players ? room.players.filter(p => !p.hasLeft) : [];
       const allHaveThreeOrLess = activePlayers.length >= 2 && activePlayers.every(p => p.tileCount <= 3);
       if (allHaveThreeOrLess) {
@@ -938,6 +940,11 @@
     } else {
       window.soundManager.hasSwitchedToUnderground = false;
       window.soundManager.stopBgm(true);
+      if (room.status === 'waiting' && room.inviteAccepted) {
+        window.soundManager.playLobbyEyeOfTheTiger();
+      } else {
+        window.soundManager.stopLobbyEyeOfTheTiger();
+      }
     }
 
     // Indicador de Turno
@@ -2749,6 +2756,7 @@
     window.soundManager.stopTimeBomb();
     window.soundManager.stopChampions();
     window.soundManager.stopCurrentIntervention(false);
+    window.soundManager.stopLobbyEyeOfTheTiger();
     window.soundManager.stopBgm(true);
 
     clearActiveSession();
@@ -4457,8 +4465,18 @@
   socket.on('game_invite_response', (data) => {
     if (data.action === 'accept') {
       showToast(`🎉 ¡${data.playerName} aceptó tu invitación y se está uniendo!`);
+      if (!currentRoom || currentRoom.status === 'waiting') {
+        window.soundManager.playLobbyEyeOfTheTiger();
+      }
     } else {
       showToast(`ℹ️ ${data.playerName} no pudo aceptar en este momento.`);
+    }
+  });
+
+  // Cuando cualquier invitado acepta la invitación, activar Eye Of The Tiger al mismo tiempo en la sala de espera
+  socket.on('lobby_invite_accepted', () => {
+    if (!currentRoom || currentRoom.status === 'waiting') {
+      window.soundManager.playLobbyEyeOfTheTiger();
     }
   });
 
@@ -4531,6 +4549,7 @@
 
   if (btnAcceptGameInvite) {
     btnAcceptGameInvite.addEventListener('click', () => {
+      window.soundManager.unlockMobileAudio();
       window.soundManager.playTileClick();
       if (!currentActiveInvite) return;
       const inviteId = currentActiveInvite.invitation?.id || currentActiveInvite.id;
@@ -4575,6 +4594,9 @@
         setupModal.classList.add('hidden');
         setupModal.style.display = 'none';
       }
+
+      // Activar Eye Of The Tiger al mismo tiempo al aceptar y entrar a la sala de espera
+      window.soundManager.playLobbyEyeOfTheTiger();
 
       const nameInput = document.getElementById('inputPlayerName')?.value?.trim() || localStorage.getItem('domino_player_name') || 'Jugador';
       const av = (typeof selectedAvatar !== 'undefined' && selectedAvatar) ? selectedAvatar : (localStorage.getItem('domino_selected_avatar') || 'avatar_1');

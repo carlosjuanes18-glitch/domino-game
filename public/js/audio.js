@@ -32,6 +32,10 @@ class SoundManager {
     this.bgmOverworld = createAudio('mario-overworld.mp3', true, 0.35);
     this.bgmUnderground = createAudio('mario-underground.mp3', true, 0.35);
 
+    // Música de Sala de Espera (Lobby): Survivor - Eye Of The Tiger (al aceptar invitación)
+    this.lobbyEyeOfTheTiger = createAudio('eye-of-the-tiger.mp3', true, 0.55);
+    this.lobbyTigerDesired = false;
+
     this.currentBgmTrack = 'overworld';
     this.bgm = this.bgmOverworld;
     this.hasSwitchedToUnderground = false;
@@ -100,14 +104,14 @@ class SoundManager {
       this.ctx.resume().catch(() => {});
     }
     // Despertar el permiso de reproducción en navegadores móviles sin duplicar pistas
-    const unlockList = [this.bgmOverworld, this.bgmUnderground, this.audioFiles.marioPass];
+    const unlockList = [this.bgmOverworld, this.bgmUnderground, this.lobbyEyeOfTheTiger, this.audioFiles.marioPass];
     unlockList.forEach(a => {
       if (a && a.paused) {
         try {
           const p = a.play();
           if (p !== undefined) {
             p.then(() => {
-              const shouldKeepPlaying = (
+              const keepBgm = (
                 a === this.bgm &&
                 this.bgmDesired &&
                 !this.bgmInterrupted &&
@@ -117,9 +121,17 @@ class SoundManager {
                 !this.isModalVisible('finalBalanceModal') &&
                 !this.isModalVisible('roundOverModal')
               );
-              if (!shouldKeepPlaying) {
+              const keepLobbyTiger = (
+                a === this.lobbyEyeOfTheTiger &&
+                this.lobbyTigerDesired &&
+                !this.bgmDesired &&
+                !this.isFinalChampions &&
+                !this.muted &&
+                !this.isModalVisible('finalBalanceModal')
+              );
+              if (!keepBgm && !keepLobbyTiger) {
                 a.pause();
-                if (a !== this.bgm) a.currentTime = 0;
+                if (a !== this.bgm && a !== this.lobbyEyeOfTheTiger) a.currentTime = 0;
               }
             }).catch(() => {});
           }
@@ -128,12 +140,45 @@ class SoundManager {
     });
   }
 
+  // Iniciar Survivor - Eye Of The Tiger en la sala de espera cuando un invitado acepta la invitación
+  playLobbyEyeOfTheTiger() {
+    if (this.bgmDesired || this.isFinalChampions || this.isModalVisible('finalBalanceModal')) return;
+    this.lobbyTigerDesired = true;
+    if (this.muted) return;
+    this.init();
+    if (this.lobbyEyeOfTheTiger && !this.lobbyEyeOfTheTiger.paused) {
+      return;
+    }
+    try {
+      this.lobbyEyeOfTheTiger.currentTime = 0;
+      this.lobbyEyeOfTheTiger.volume = 0.55;
+      const p = this.lobbyEyeOfTheTiger.play();
+      if (p !== undefined) {
+        p.catch(() => { });
+      }
+    } catch (e) {
+      console.warn('Eye of the Tiger play error:', e);
+    }
+  }
+
+  // Detener Eye Of The Tiger al empezar la partida (pantalla de juego) o al salir de la sala de espera
+  stopLobbyEyeOfTheTiger() {
+    this.lobbyTigerDesired = false;
+    if (this.lobbyEyeOfTheTiger) {
+      try {
+        this.lobbyEyeOfTheTiger.pause();
+        this.lobbyEyeOfTheTiger.currentTime = 0;
+      } catch (e) { }
+    }
+  }
+
   toggleMute() {
     this.muted = !this.muted;
     if (this.muted) {
       this.stopCurrentIntervention(false);
       try { this.bgmOverworld.pause(); } catch (e) { }
       try { this.bgmUnderground.pause(); } catch (e) { }
+      try { if (this.lobbyEyeOfTheTiger) this.lobbyEyeOfTheTiger.pause(); } catch (e) { }
       Object.values(this.audioFiles).forEach(s => {
         try { s.pause(); } catch (e) { }
       });
@@ -144,6 +189,9 @@ class SoundManager {
           this.init();
           try { const p = ch.play(); if (p !== undefined) p.catch(() => {}); } catch (e) {}
         }
+      } else if (this.lobbyTigerDesired && !this.bgmDesired) {
+        this.init();
+        try { const p = this.lobbyEyeOfTheTiger.play(); if (p !== undefined) p.catch(() => {}); } catch (e) {}
       } else {
         this.resumeBgmIfDesired();
       }
@@ -151,7 +199,7 @@ class SoundManager {
     return this.muted;
   }
 
-  // Verificar si la intervención activa ya terminó o quedó pausada, y reanudar Mario Bros si corresponde
+  // Verificar si la intervención activa ya terminó o quedó pausada, y reanudar Mario Bros (o Eye of the Tiger en sala de espera)
   checkInterventionAndResumeBgm() {
     if (this.isFinalChampions || this.isModalVisible('finalBalanceModal')) return;
     if (this.activeInterventionKey) {
@@ -163,6 +211,9 @@ class SoundManager {
     }
     if (this.bgmDesired && !this.bgmInterrupted && !this.isBombExclusive && !this.muted && this.bgm && this.bgm.paused) {
       this.resumeBgmIfDesired();
+    } else if (!this.bgmDesired && this.lobbyTigerDesired && !this.muted && this.lobbyEyeOfTheTiger && this.lobbyEyeOfTheTiger.paused) {
+      this.init();
+      try { const p = this.lobbyEyeOfTheTiger.play(); if (p !== undefined) p.catch(() => {}); } catch (e) {}
     }
   }
 
@@ -422,6 +473,7 @@ class SoundManager {
 
   // Iniciar / Continuar la música de fondo durante la partida
   startBgm() {
+    this.stopLobbyEyeOfTheTiger();
     if (this.isFinalChampions || this.isModalVisible('finalBalanceModal')) return;
 
     const wasDesired = this.bgmDesired;
@@ -520,6 +572,7 @@ class SoundManager {
 
   // Canción de Queen - We Are The Champions para la pantalla de Balance Final (EXCLUSIVA)
   playChampions() {
+    this.stopLobbyEyeOfTheTiger();
     this.stopCurrentIntervention(false);
     this.isFinalChampions = true;
     this.isChampionsExclusive = true;

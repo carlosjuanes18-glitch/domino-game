@@ -202,7 +202,8 @@ function createInitialRoom(roomId, hostSocketId) {
     log: [],
     lastActionId: null,
     lastTilePlayedBy: null,
-    passTransactions: [] // { round, timestamp, payerSeat, payerName, forcerSeat, forcerName, amount }
+    passTransactions: [], // { round, timestamp, payerSeat, payerName, forcerSeat, forcerName, amount }
+    inviteAccepted: false
   };
 }
 
@@ -227,6 +228,7 @@ function getSafeRoomData(room, requesterSocketId) {
     disconnectedSeatWaiting: (disconnectedSeatWaiting !== undefined) ? disconnectedSeatWaiting : null,
     lastTilePlayedBy: room.lastTilePlayedBy || null,
     passTransactions: room.passTransactions || [],
+    inviteAccepted: !!room.inviteAccepted,
     players: room.players.map(p => ({
       id: p.id,
       playerId: p.playerId || p.clientId,
@@ -282,6 +284,7 @@ function startRound(room) {
 
   room.round += 1;
   room.status = 'playing';
+  room.inviteAccepted = false;
   room.board = [];
   room.leftEnd = null;
   room.rightEnd = null;
@@ -1327,6 +1330,17 @@ io.on('connection', (socket) => {
     }
 
     const result = storage.respondInvitation(inviteId, playerId, action);
+    if (result.ok && action === 'accept' && result.roomId) {
+      const acceptedRoom = rooms.get(result.roomId);
+      if (acceptedRoom && acceptedRoom.status === 'waiting') {
+        acceptedRoom.inviteAccepted = true;
+        io.to(result.roomId).emit('lobby_invite_accepted', {
+          roomId: result.roomId,
+          playerId,
+          playerName: storage.getUser(playerId)?.name || 'Tu amigo'
+        });
+      }
+    }
     socket.emit('respond_game_invite_result', { ...result, inviteId });
 
     if (result.ok && result.fromId) {

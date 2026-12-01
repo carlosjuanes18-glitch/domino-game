@@ -839,6 +839,45 @@ body {
   filter: drop-shadow(0 8px 22px rgba(217, 119, 6, 0.85));
 }
 
+/* Sticker de El Chavo del 8 (Grande y Ultra Nítido para leer perfectamente la frase) */
+.slow-chavo-sticker-img {
+  width: 145px;
+  height: 145px;
+  max-width: 48vw;
+  display: block;
+  object-fit: contain;
+  filter: drop-shadow(0 12px 28px rgba(0, 0, 0, 0.9));
+}
+
+@media (min-width: 640px) {
+  .slow-chavo-sticker-img {
+    width: 185px;
+    height: 185px;
+  }
+}
+
+.avatar-chavo-bubble {
+  position: absolute;
+  top: -65px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: rgba(15, 23, 42, 0.96);
+  border: 2px solid #f59e0b;
+  padding: 4px;
+  border-radius: 16px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.85);
+  pointer-events: none;
+  z-index: 100;
+  animation: bubblePopFade 3.6s ease forwards;
+}
+
+.avatar-chavo-img {
+  width: 88px;
+  height: 88px;
+  object-fit: contain;
+  display: block;
+}
+
 @keyframes slowFloatEntireScreen {
   0% {
     opacity: 0;

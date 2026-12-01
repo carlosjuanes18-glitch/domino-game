@@ -2210,11 +2210,14 @@
         STICKER_MORTY: '<img src="/images/stickers/morty.png?v=55.0" class="w-10 h-10 inline-block object-contain drop-shadow" alt="Morty">',
         STICKER_WOMAN: '<img src="/images/stickers/woman-yelling.png?v=55.0" class="w-10 h-10 inline-block object-contain drop-shadow" alt="Mujer Gritando">',
         STICKER_LEO: '<img src="/images/stickers/dicaprio.png?v=55.0" class="w-10 h-10 inline-block object-contain drop-shadow" alt="Leonardo DiCaprio">',
-        STICKER_GIRL: '<img src="/images/stickers/girl-confused.png?v=57.0" class="w-10 h-10 inline-block object-contain drop-shadow" alt="Niña Confundida">',
-        STICKER_JOKER: '<img src="/images/stickers/joker.png?v=57.0" class="w-10 h-10 inline-block object-contain drop-shadow" alt="Joker">',
-        STICKER_CHAVO: '<img src="/images/stickers/chavo.png?v=57.0" class="w-10 h-10 inline-block object-contain drop-shadow" alt="El Chavo">'
+        STICKER_GIRL: '<img src="/images/stickers/girl-confused.png?v=58.0" class="w-10 h-10 inline-block object-contain drop-shadow" alt="Niña Confundida">',
+        STICKER_JOKER: '<img src="/images/stickers/joker.png?v=58.0" class="w-10 h-10 inline-block object-contain drop-shadow" alt="Joker">',
+        STICKER_CHAVO: '<img src="/images/stickers/chavo.png?v=58.0" class="avatar-chavo-img" alt="El Chavo">'
       };
-      if (STICKER_BUBBLE_MAP[content]) {
+      if (content === 'STICKER_CHAVO') {
+        miniBubble.className = 'avatar-chavo-bubble';
+        miniBubble.innerHTML = STICKER_BUBBLE_MAP[content];
+      } else if (STICKER_BUBBLE_MAP[content]) {
         miniBubble.innerHTML = STICKER_BUBBLE_MAP[content];
       } else {
         miniBubble.textContent = content;
@@ -2466,9 +2469,9 @@
       STICKER_MORTY: '<img src="/images/stickers/morty.png?v=55.0" class="w-16 h-16 sm:w-20 sm:h-20 object-contain drop-shadow-2xl" alt="Morty">',
       STICKER_WOMAN: '<img src="/images/stickers/woman-yelling.png?v=55.0" class="w-16 h-16 sm:w-20 sm:h-20 object-contain drop-shadow-2xl" alt="Mujer Gritando">',
       STICKER_LEO: '<img src="/images/stickers/dicaprio.png?v=55.0" class="w-16 h-16 sm:w-20 sm:h-20 object-contain drop-shadow-2xl" alt="Leonardo DiCaprio">',
-      STICKER_GIRL: '<img src="/images/stickers/girl-confused.png?v=57.0" class="w-16 h-16 sm:w-20 sm:h-20 object-contain drop-shadow-2xl" alt="Niña Confundida">',
-      STICKER_JOKER: '<img src="/images/stickers/joker.png?v=57.0" class="w-16 h-16 sm:w-20 sm:h-20 object-contain drop-shadow-2xl" alt="Joker">',
-      STICKER_CHAVO: '<img src="/images/stickers/chavo.png?v=57.0" class="w-16 h-16 sm:w-20 sm:h-20 object-contain drop-shadow-2xl" alt="El Chavo">'
+      STICKER_GIRL: '<img src="/images/stickers/girl-confused.png?v=58.0" class="w-16 h-16 sm:w-20 sm:h-20 object-contain drop-shadow-2xl" alt="Niña Confundida">',
+      STICKER_JOKER: '<img src="/images/stickers/joker.png?v=58.0" class="w-16 h-16 sm:w-20 sm:h-20 object-contain drop-shadow-2xl" alt="Joker">',
+      STICKER_CHAVO: '<img src="/images/stickers/chavo.png?v=58.0" class="slow-chavo-sticker-img" alt="El Chavo">'
     };
 
     if (STICKER_SLOW_MAP[emoji]) {

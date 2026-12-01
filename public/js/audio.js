@@ -38,10 +38,23 @@ class SoundManager {
     this.bgmDesired = false;
     this.bgmInterrupted = false;
     this.bgmInterruptionTimeout = null;
+    this.activeInterventionId = 0;
+    this.activeInterventionKey = null;
+    this.activeInterventionTimeout = null;
+    this.isFinalChampions = false;
     this.isChampionsExclusive = false;
     this.championsEndTimeout = null;
     this.isBombExclusive = false;
     this.bombEndTimeout = null;
+
+    // Al volver a la pestaña/app en móvil, verificar si una canción de sticker terminó o se pausó para reanudar Mario Bros
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') {
+          this.checkInterventionAndResumeBgm();
+        }
+      });
+    }
 
     // Archivos de audio reales personalizados
     this.audioFiles = {
@@ -75,12 +88,18 @@ class SoundManager {
     }
   }
 
+  isModalVisible(id) {
+    if (typeof document === 'undefined') return false;
+    const el = document.getElementById(id);
+    return !!(el && !el.classList.contains('hidden') && el.style.display !== 'none');
+  }
+
   unlockMobileAudio() {
     this.init();
     if (this.ctx && this.ctx.state === 'suspended') {
       this.ctx.resume().catch(() => {});
     }
-    // Despertar el permiso de reproducción en navegadores móviles
+    // Despertar el permiso de reproducción en navegadores móviles sin duplicar pistas
     const unlockList = [this.bgmOverworld, this.bgmUnderground, this.audioFiles.marioPass];
     unlockList.forEach(a => {
       if (a && a.paused) {
@@ -88,9 +107,19 @@ class SoundManager {
           const p = a.play();
           if (p !== undefined) {
             p.then(() => {
-              if (!this.bgmDesired) {
+              const shouldKeepPlaying = (
+                a === this.bgm &&
+                this.bgmDesired &&
+                !this.bgmInterrupted &&
+                !this.isFinalChampions &&
+                !this.isBombExclusive &&
+                !this.muted &&
+                !this.isModalVisible('finalBalanceModal') &&
+                !this.isModalVisible('roundOverModal')
+              );
+              if (!shouldKeepPlaying) {
                 a.pause();
-                a.currentTime = 0;
+                if (a !== this.bgm) a.currentTime = 0;
               }
             }).catch(() => {});
           }
@@ -102,45 +131,258 @@ class SoundManager {
   toggleMute() {
     this.muted = !this.muted;
     if (this.muted) {
+      this.stopCurrentIntervention(false);
       try { this.bgmOverworld.pause(); } catch (e) { }
       try { this.bgmUnderground.pause(); } catch (e) { }
       Object.values(this.audioFiles).forEach(s => {
         try { s.pause(); } catch (e) { }
       });
     } else {
-      if (this.bgmDesired && !this.bgmInterrupted) {
-        this.init();
-        try { this.bgm.play().catch(() => { }); } catch (e) { }
+      if (this.isFinalChampions && this.isModalVisible('finalBalanceModal')) {
+        const ch = this.audioFiles['champions'];
+        if (ch) {
+          this.init();
+          try { const p = ch.play(); if (p !== undefined) p.catch(() => {}); } catch (e) {}
+        }
+      } else {
+        this.resumeBgmIfDesired();
       }
     }
     return this.muted;
   }
 
-  // Reproducir sonido de intervención pausando temporalmente la música de fondo
-  playAudio(key, volume = 0.9, isIntervention = true) {
+  // Verificar si la intervención activa ya terminó o quedó pausada, y reanudar Mario Bros si corresponde
+  checkInterventionAndResumeBgm() {
+    if (this.isFinalChampions || this.isModalVisible('finalBalanceModal')) return;
+    if (this.activeInterventionKey) {
+      const s = this.audioFiles[this.activeInterventionKey];
+      if (!s || s.ended || s.paused) {
+        this.stopCurrentIntervention(true);
+      }
+      return;
+    }
+    if (this.bgmDesired && !this.bgmInterrupted && !this.isBombExclusive && !this.muted && this.bgm && this.bgm.paused) {
+      this.resumeBgmIfDesired();
+    }
+  }
+
+  // Detener limpiamente cualquier canción/efecto de sticker o intervención en curso
+  stopCurrentIntervention(resumeBgm = false) {
+    this.activeInterventionId++;
+    if (this.activeInterventionTimeout) {
+      clearTimeout(this.activeInterventionTimeout);
+      this.activeInterventionTimeout = null;
+    }
+    if (this.bgmInterruptionTimeout) {
+      clearTimeout(this.bgmInterruptionTimeout);
+      this.bgmInterruptionTimeout = null;
+    }
+    if (this.championsEndTimeout) {
+      clearTimeout(this.championsEndTimeout);
+      this.championsEndTimeout = null;
+    }
+    if (this.bombEndTimeout) {
+      clearTimeout(this.bombEndTimeout);
+      this.bombEndTimeout = null;
+    }
+
+    this.isBombExclusive = false;
+
+    if (this.activeInterventionKey) {
+      const prevSound = this.audioFiles[this.activeInterventionKey];
+      if (prevSound) {
+        prevSound.onended = null;
+        prevSound.onerror = null;
+        try {
+          prevSound.pause();
+          prevSound.currentTime = 0;
+        } catch (e) { }
+      }
+      this.activeInterventionKey = null;
+    }
+
+    // Si We Are The Champions estaba sonando por un sticker (NO por Balance Final), detenerlo
+    if (!this.isFinalChampions) {
+      const ch = this.audioFiles['champions'];
+      if (ch && !ch.paused) {
+        ch.onended = null;
+        ch.onerror = null;
+        try {
+          ch.pause();
+          ch.currentTime = 0;
+        } catch (e) { }
+      }
+    }
+
+    this.bgmInterrupted = false;
+    if (resumeBgm) {
+      this.resumeBgmIfDesired();
+    }
+  }
+
+  // Reanudar la música de Mario Bros (Overworld o Underground según corresponda) si la partida sigue activa
+  resumeBgmIfDesired() {
+    if (this.isFinalChampions || this.isBombExclusive || this.bgmInterrupted || this.muted) return;
+    if (this.isModalVisible('finalBalanceModal') || this.isModalVisible('roundOverModal')) return;
+    if (!this.bgmDesired) return;
+
+    // Asegurar que la pista seleccionada coincida con la regla del juego (Overworld / Underground a 3 fichas)
+    const desiredTrack = this.hasSwitchedToUnderground ? 'underground' : 'overworld';
+    if (this.currentBgmTrack !== desiredTrack) {
+      try {
+        this.bgmOverworld.pause();
+        this.bgmUnderground.pause();
+        this.bgmOverworld.currentTime = 0;
+        this.bgmUnderground.currentTime = 0;
+      } catch (e) { }
+      this.currentBgmTrack = desiredTrack;
+    }
+
+    this.bgm = (this.currentBgmTrack === 'underground') ? this.bgmUnderground : this.bgmOverworld;
+    const otherBgm = (this.bgm === this.bgmUnderground) ? this.bgmOverworld : this.bgmUnderground;
+    try {
+      if (!otherBgm.paused) otherBgm.pause();
+    } catch (e) { }
+
+    this.init();
+    try {
+      const p = this.bgm.play();
+      if (p !== undefined) {
+        p.catch(() => { });
+      }
+    } catch (e) {
+      console.warn('BGM resume error:', e);
+    }
+  }
+
+  // Motor unificado de intervenciones (stickers, We Are The Champions del sticker, bomba, pases, risas, etc.)
+  // Pausa temporalmente Mario Bros y garantiza que SIEMPRE continúe al terminar o al ser interrumpida
+  playInterventionAudio(key, volume = 0.9, { exclusive = false, stopAllOthers = false } = {}) {
     if (this.muted) return;
+    if (this.isFinalChampions || this.isModalVisible('finalBalanceModal')) return;
     if (this.isBombExclusive && key !== 'timeBomb') return;
+
     this.init();
     const sound = this.audioFiles[key];
     if (!sound) return;
 
-    // Si la música de fondo está activa y suena una intervención (pase, risas, bomba, etc.)
-    if (isIntervention && this.bgmDesired && !this.bgm.paused) {
-      this.pauseBgmForIntervention();
+    // Detener cualquier intervención previa (p.ej. otro sticker o Champions) conservando intacto this.bgmDesired
+    this.stopCurrentIntervention(false);
 
-      sound.onended = () => {
-        this.resumeBgmAfterIntervention();
-      };
-
-      // Failsafe en caso de que onended no se dispare
-      if (this.bgmInterruptionTimeout) clearTimeout(this.bgmInterruptionTimeout);
-      const safetyDuration = (sound.duration && !isNaN(sound.duration) && sound.duration > 0) ? sound.duration : 3.5;
-      this.bgmInterruptionTimeout = setTimeout(() => {
-        this.resumeBgmAfterIntervention();
-      }, (safetyDuration + 0.3) * 1000);
+    if (stopAllOthers) {
+      Object.keys(this.audioFiles).forEach(k => {
+        if (k !== key) {
+          const s = this.audioFiles[k];
+          if (s) {
+            s.onended = null;
+            s.onerror = null;
+            try {
+              s.pause();
+              s.currentTime = 0;
+            } catch (e) { }
+          }
+        }
+      });
     }
 
+    const myId = ++this.activeInterventionId;
+    this.activeInterventionKey = key;
+    if (exclusive && key === 'timeBomb') {
+      this.isBombExclusive = true;
+    }
+
+    // Si estamos en partida (bgmDesired), pausar Mario Bros temporalmente sin reiniciar su posición
+    const shouldResumeBgm = this.bgmDesired;
+    if (shouldResumeBgm) {
+      this.pauseBgmForIntervention();
+    }
+
+    const finishIntervention = () => {
+      if (myId !== this.activeInterventionId) return;
+      if (this.activeInterventionTimeout) {
+        clearTimeout(this.activeInterventionTimeout);
+        this.activeInterventionTimeout = null;
+      }
+      sound.onended = null;
+      sound.onerror = null;
+      this.activeInterventionKey = null;
+      if (key === 'timeBomb') {
+        this.isBombExclusive = false;
+      }
+      this.bgmInterrupted = false;
+
+      if (shouldResumeBgm || this.bgmDesired) {
+        this.resumeBgmIfDesired();
+      }
+    };
+
+    const scheduleWatchdog = () => {
+      if (myId !== this.activeInterventionId) return;
+      if (this.activeInterventionTimeout) {
+        clearTimeout(this.activeInterventionTimeout);
+        this.activeInterventionTimeout = null;
+      }
+
+      const hasValidDuration = sound.duration && !isNaN(sound.duration) && isFinite(sound.duration) && sound.duration > 0;
+      let checkDelayMs = 1200;
+      if (hasValidDuration) {
+        const remainingMs = Math.max(0, (sound.duration - sound.currentTime) * 1000);
+        checkDelayMs = Math.min(1200, remainingMs + 200);
+      }
+
+      this.activeInterventionTimeout = setTimeout(() => {
+        if (myId !== this.activeInterventionId) return;
+        // Si terminó o fue pausada/interrumpida externamente por el sistema o navegador, reanudar Mario Bros
+        if (sound.ended || sound.paused) {
+          finishIntervention();
+        } else {
+          scheduleWatchdog();
+        }
+      }, Math.max(250, checkDelayMs));
+    };
+
     try {
+      sound.onended = null;
+      sound.onerror = null;
+      sound.pause();
+      sound.currentTime = 0;
+      sound.volume = volume;
+      sound.onended = finishIntervention;
+      sound.onerror = finishIntervention;
+
+      const p = sound.play();
+      if (p !== undefined) {
+        p.then(() => {
+          if (myId === this.activeInterventionId) {
+            scheduleWatchdog();
+          }
+        }).catch(() => {
+          // Si el navegador rechazó la reproducción, liberar la intervención y reanudar Mario Bros
+          finishIntervention();
+        });
+      } else {
+        scheduleWatchdog();
+      }
+    } catch (e) {
+      console.warn('Audio play error:', e);
+      finishIntervention();
+    }
+  }
+
+  // Reproducir sonido de intervención pausando temporalmente la música de fondo
+  playAudio(key, volume = 0.9, isIntervention = true) {
+    if (this.muted) return;
+    if (isIntervention) {
+      this.playInterventionAudio(key, volume, { exclusive: false, stopAllOthers: false });
+      return;
+    }
+
+    this.init();
+    const sound = this.audioFiles[key];
+    if (!sound) return;
+    try {
+      sound.onended = null;
+      sound.onerror = null;
       sound.pause();
       sound.currentTime = 0;
       sound.volume = volume;
@@ -155,21 +397,21 @@ class SoundManager {
 
   // Cambiar entre canción Overworld (inicial) y Underground (a 3 fichas)
   setBgmTrack(track) {
-    if (this.isChampionsExclusive || this.isBombExclusive) return;
-    const fbModal = document.getElementById('finalBalanceModal');
-    if (fbModal && !fbModal.classList.contains('hidden') && fbModal.style.display !== 'none') return;
-
+    if (this.isFinalChampions || this.isModalVisible('finalBalanceModal')) return;
     if (this.currentBgmTrack === track) return;
-    const wasPlaying = !this.bgm.paused && this.bgmDesired;
+
+    const wasPlaying = !this.bgm.paused && this.bgmDesired && !this.bgmInterrupted && !this.isBombExclusive;
     try {
-      this.bgm.pause();
-      this.bgm.currentTime = 0;
+      this.bgmOverworld.pause();
+      this.bgmUnderground.pause();
+      this.bgmOverworld.currentTime = 0;
+      this.bgmUnderground.currentTime = 0;
     } catch (e) { }
 
     this.currentBgmTrack = track;
     this.bgm = (track === 'underground') ? this.bgmUnderground : this.bgmOverworld;
 
-    if (wasPlaying && !this.muted && !this.bgmInterrupted) {
+    if (wasPlaying && !this.muted) {
       this.init();
       try {
         const p = this.bgm.play();
@@ -180,22 +422,25 @@ class SoundManager {
 
   // Iniciar / Continuar la música de fondo durante la partida
   startBgm() {
-    if (this.isChampionsExclusive || this.isBombExclusive) return;
-    const fbModal = document.getElementById('finalBalanceModal');
-    if (fbModal && !fbModal.classList.contains('hidden') && fbModal.style.display !== 'none') return;
+    if (this.isFinalChampions || this.isModalVisible('finalBalanceModal')) return;
 
+    const wasDesired = this.bgmDesired;
     this.bgmDesired = true;
-    if (this.muted) return;
-    if (this.bgmInterrupted) return; // Si hay una intervención activa, esperar que termine
-    this.init();
-    try {
-      const p = this.bgm.play();
-      if (p !== undefined) {
-        p.catch(() => { });
-      }
-    } catch (e) {
-      console.warn('BGM play error:', e);
+
+    // Al iniciar una ronda nueva (transición de inactivo a activo), limpiar cualquier resto de audio previo
+    if (!wasDesired && this.activeInterventionKey && !this.isBombExclusive) {
+      this.stopCurrentIntervention(false);
     }
+
+    if (this.muted) return;
+    if (this.isBombExclusive) return;
+    if (this.bgmInterrupted) {
+      // Comprobar que la intervención realmente siga sonando y no haya quedado atascada
+      this.checkInterventionAndResumeBgm();
+      return;
+    }
+
+    this.resumeBgmIfDesired();
   }
 
   // Detener la música de fondo (al finalizar ronda, sesión o en lobby)
@@ -219,34 +464,23 @@ class SoundManager {
     } catch (e) { }
   }
 
-  // Pausa temporal por intervención de un sonido (pase, bomba, risas, etc.)
+  // Pausa temporal por intervención de un sonido (pase, bomba, stickers, risas, etc.)
   pauseBgmForIntervention() {
     this.bgmInterrupted = true;
     try {
-      this.bgm.pause();
+      this.bgmOverworld.pause();
+      this.bgmUnderground.pause();
     } catch (e) { }
   }
 
   // Reanudar la música de fondo continuando la secuencia desde donde se pausó
   resumeBgmAfterIntervention() {
-    if (this.isChampionsExclusive) return;
-    const fbModal = document.getElementById('finalBalanceModal');
-    if (fbModal && !fbModal.classList.contains('hidden') && fbModal.style.display !== 'none') return;
-
     this.bgmInterrupted = false;
     if (this.bgmInterruptionTimeout) {
       clearTimeout(this.bgmInterruptionTimeout);
       this.bgmInterruptionTimeout = null;
     }
-    if (this.bgmDesired && !this.muted) {
-      this.init();
-      try {
-        const p = this.bgm.play();
-        if (p !== undefined) {
-          p.catch(() => { });
-        }
-      } catch (e) { }
-    }
+    this.resumeBgmIfDesired();
   }
 
   // Redoble de tambor con revelación triunfal al cerrar el juego / final de sesión / tranca
@@ -286,11 +520,9 @@ class SoundManager {
 
   // Canción de Queen - We Are The Champions para la pantalla de Balance Final (EXCLUSIVA)
   playChampions() {
+    this.stopCurrentIntervention(false);
+    this.isFinalChampions = true;
     this.isChampionsExclusive = true;
-    if (this.championsEndTimeout) {
-      clearTimeout(this.championsEndTimeout);
-      this.championsEndTimeout = null;
-    }
     // Detener por completo y reiniciar cualquier música de fondo de Mario
     this.stopBgm(true);
 
@@ -299,6 +531,8 @@ class SoundManager {
       if (key !== 'champions') {
         const sound = this.audioFiles[key];
         if (sound) {
+          sound.onended = null;
+          sound.onerror = null;
           try {
             sound.pause();
             sound.currentTime = 0;
@@ -307,91 +541,23 @@ class SoundManager {
       }
     });
 
-    // Reproducir única y exclusivamente We Are The Champions
-    this.playAudio('champions', 0.95);
+    // Reproducir única y exclusivamente We Are The Champions en Balance Final
+    this.playAudio('champions', 0.95, false);
   }
 
   // Reproducir We Are The Champions para el sticker de Leonardo DiCaprio como intervención temporal en la partida
   playChampionsForSticker() {
-    // Si ya está sonando en pantalla de balance final, no intervenir
-    const fbModal = document.getElementById('finalBalanceModal');
-    if (fbModal && !fbModal.classList.contains('hidden') && fbModal.style.display !== 'none') {
-      return;
-    }
-
-    const wasPlaying = this.bgmDesired && !this.bgm.paused;
-    this.isChampionsExclusive = true;
-    this.pauseBgmForIntervention();
-
-    // Pausar y silenciar cualquier otro efecto de sonido para que solo se escuche Queen
-    Object.keys(this.audioFiles).forEach(key => {
-      if (key !== 'champions') {
-        const s = this.audioFiles[key];
-        if (s) {
-          try {
-            s.pause();
-            s.currentTime = 0;
-          } catch (e) { }
-        }
-      }
-    });
-
-    const championsSound = this.audioFiles['champions'];
-    if (!championsSound) return;
-
-    if (this.championsEndTimeout) {
-      clearTimeout(this.championsEndTimeout);
-      this.championsEndTimeout = null;
-    }
-
-    const onChampionsEnded = () => {
-      if (this.championsEndTimeout) {
-        clearTimeout(this.championsEndTimeout);
-        this.championsEndTimeout = null;
-      }
-      this.isChampionsExclusive = false;
-      this.bgmInterrupted = false;
-
-      // Reanudar la música de fondo de Mario Bros continuando exactamente desde donde se pausó
-      const inFinal = fbModal && !fbModal.classList.contains('hidden') && fbModal.style.display !== 'none';
-      if (!inFinal && (wasPlaying || this.bgmDesired) && !this.muted) {
-        this.bgmDesired = true;
-        this.init();
-        try {
-          const p = this.bgm.play();
-          if (p !== undefined) p.catch(() => {});
-        } catch (e) {}
-      }
-    };
-
-    championsSound.onended = onChampionsEnded;
-
-    // Failsafe por si onended del navegador no se dispara
-    const durSec = (championsSound.duration && !isNaN(championsSound.duration) && championsSound.duration > 0)
-      ? championsSound.duration
-      : 185;
-    this.championsEndTimeout = setTimeout(() => {
-      if (this.isChampionsExclusive) {
-        onChampionsEnded();
-      }
-    }, (durSec + 0.5) * 1000);
-
-    if (this.muted) return;
-    this.init();
-    try {
-      championsSound.pause();
-      championsSound.currentTime = 0;
-      championsSound.volume = 0.95;
-      const p = championsSound.play();
-      if (p !== undefined) p.catch(() => {});
-    } catch (e) {
-      console.warn('Champions sticker play error:', e);
-    }
+    this.playInterventionAudio('champions', 0.95, { exclusive: false, stopAllOthers: true });
   }
 
   // Detener la canción de Champions al cerrar la pantalla de Balance Final o reiniciar sesión
   stopChampions(resumeBgmIfNeeded = false) {
+    this.isFinalChampions = false;
     this.isChampionsExclusive = false;
+    if (this.activeInterventionKey === 'champions') {
+      this.stopCurrentIntervention(resumeBgmIfNeeded);
+      return;
+    }
     if (this.championsEndTimeout) {
       clearTimeout(this.championsEndTimeout);
       this.championsEndTimeout = null;
@@ -399,6 +565,7 @@ class SoundManager {
     const sound = this.audioFiles['champions'];
     if (sound) {
       sound.onended = null;
+      sound.onerror = null;
       try {
         sound.pause();
         sound.currentTime = 0;
@@ -407,86 +574,14 @@ class SoundManager {
       }
     }
     if (resumeBgmIfNeeded) {
-      const fbModal = document.getElementById('finalBalanceModal');
-      const inFinal = fbModal && !fbModal.classList.contains('hidden') && fbModal.style.display !== 'none';
-      if (!inFinal && this.bgmDesired && !this.muted) {
-        this.bgmInterrupted = false;
-        this.init();
-        try {
-          const p = this.bgm.play();
-          if (p !== undefined) p.catch(() => {});
-        } catch (e) {}
-      }
+      this.resumeBgmIfDesired();
     }
   }
 
   // Efecto de sonido Bomba de Tiempo cuando ambos extremos tienen números iguales
-  // Detiene todos los demás sonidos y música para sonar única y exclusivamente la bomba
+  // Detiene todos los demás sonidos y pausa Mario Bros para sonar únicamente la bomba, reanudando Mario al terminar
   playTimeBombExclusive() {
-    this.isBombExclusive = true;
-    this.stopBgm(false); // Pausar BGM de Mario
-
-    // Detener cualquier otro sonido o efecto que esté sonando
-    Object.keys(this.audioFiles).forEach(key => {
-      if (key !== 'timeBomb') {
-        const s = this.audioFiles[key];
-        if (s) {
-          try {
-            s.pause();
-            s.currentTime = 0;
-          } catch (e) { }
-        }
-      }
-    });
-
-    const bombSound = this.audioFiles['timeBomb'];
-    if (!bombSound) return;
-
-    if (this.bombEndTimeout) {
-      clearTimeout(this.bombEndTimeout);
-      this.bombEndTimeout = null;
-    }
-
-    bombSound.onended = () => {
-      this.isBombExclusive = false;
-      // Reanudar la música de fondo solo si la partida sigue en juego y no está finalizada
-      const fbModal = document.getElementById('finalBalanceModal');
-      const roModal = document.getElementById('roundOverModal');
-      const inFinal = fbModal && !fbModal.classList.contains('hidden') && fbModal.style.display !== 'none';
-      const inRoundOver = roModal && !roModal.classList.contains('hidden') && roModal.style.display !== 'none';
-      if (!inFinal && !inRoundOver && this.bgmDesired && !this.muted) {
-        this.init();
-        try { this.bgm.play().catch(() => {}); } catch (e) {}
-      }
-    };
-
-    // Failsafe por si onended no se dispara (duración del archivo ~ 13s)
-    const durationSec = (bombSound.duration && !isNaN(bombSound.duration) && bombSound.duration > 0) ? bombSound.duration : 13;
-    this.bombEndTimeout = setTimeout(() => {
-      if (this.isBombExclusive) {
-        this.isBombExclusive = false;
-        const fbModal = document.getElementById('finalBalanceModal');
-        const roModal = document.getElementById('roundOverModal');
-        const inFinal = fbModal && !fbModal.classList.contains('hidden') && fbModal.style.display !== 'none';
-        const inRoundOver = roModal && !roModal.classList.contains('hidden') && roModal.style.display !== 'none';
-        if (!inFinal && !inRoundOver && this.bgmDesired && !this.muted) {
-          this.init();
-          try { this.bgm.play().catch(() => {}); } catch (e) {}
-        }
-      }
-    }, (durationSec + 0.5) * 1000);
-
-    if (this.muted) return;
-    this.init();
-    try {
-      bombSound.pause();
-      bombSound.currentTime = 0;
-      bombSound.volume = 1.0;
-      const p = bombSound.play();
-      if (p !== undefined) p.catch(() => {});
-    } catch (e) {
-      console.warn('Bomb audio play error:', e);
-    }
+    this.playInterventionAudio('timeBomb', 1.0, { exclusive: true, stopAllOthers: true });
   }
 
   // Alias para mantener compatibilidad
@@ -496,13 +591,14 @@ class SoundManager {
 
   // Detener la bomba si termina la ronda o se sale de la partida
   stopTimeBomb() {
-    this.isBombExclusive = false;
-    if (this.bombEndTimeout) {
-      clearTimeout(this.bombEndTimeout);
-      this.bombEndTimeout = null;
+    if (this.activeInterventionKey === 'timeBomb' || this.isBombExclusive) {
+      this.stopCurrentIntervention(false);
     }
+    this.isBombExclusive = false;
     const bombSound = this.audioFiles['timeBomb'];
     if (bombSound) {
+      bombSound.onended = null;
+      bombSound.onerror = null;
       try {
         bombSound.pause();
         bombSound.currentTime = 0;
@@ -529,6 +625,8 @@ class SoundManager {
   playTileClick() {
     if (this.muted) return;
     this.init();
+    // Red de seguridad en móviles: si una canción de sticker terminó pero el navegador bloqueó el reanude automático, reanudar aquí
+    this.checkInterventionAndResumeBgm();
     if (!this.ctx) return;
 
     try {

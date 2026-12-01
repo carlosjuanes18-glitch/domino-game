@@ -732,6 +732,7 @@
     window.soundManager.stopBgm(true);
     window.soundManager.stopTimeBomb();
     window.soundManager.stopChampions();
+    window.soundManager.stopCurrentIntervention(false);
 
     currentRoom = null;
     mySeat = null;
@@ -1572,6 +1573,7 @@
   // Final de Ronda / Dominó / Tranca
   socket.on('round_ended', (data) => {
     window.soundManager.stopTimeBomb();
+    window.soundManager.stopCurrentIntervention(false);
     window.soundManager.stopBgm(true);
     const outcome = data.outcome || {};
 
@@ -2726,6 +2728,7 @@
   function exitGameToMainMenu() {
     window.soundManager.stopTimeBomb();
     window.soundManager.stopChampions();
+    window.soundManager.stopCurrentIntervention(false);
     window.soundManager.stopBgm(true);
 
     clearActiveSession();

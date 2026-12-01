@@ -878,6 +878,56 @@ body {
   display: block;
 }
 
+/* Animación exclusiva de 1 solo sticker de El Chavo flotando en el centro de abajo hacia arriba */
+.chavo-center-float {
+  position: fixed;
+  left: 50%;
+  top: 100vh;
+  transform: translateX(-50%);
+  pointer-events: none;
+  z-index: 999999;
+  will-change: transform, opacity;
+  user-select: none;
+  animation: chavoCenterBottomToTop 6.8s cubic-bezier(0.22, 0.61, 0.36, 1) forwards;
+}
+
+.chavo-center-float-img {
+  width: min(68vw, 240px);
+  height: auto;
+  display: block;
+  object-fit: contain;
+  filter: drop-shadow(0 14px 32px rgba(0, 0, 0, 0.9));
+}
+
+@media (min-width: 640px) {
+  .chavo-center-float-img {
+    width: 280px;
+  }
+}
+
+@keyframes chavoCenterBottomToTop {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, 0) scale(0.85);
+  }
+  12% {
+    opacity: 1;
+    transform: translate(-50%, -28vh) scale(1);
+  }
+  50% {
+    opacity: 1;
+    transform: translate(-50%, -62vh) scale(1.04);
+  }
+  85% {
+    opacity: 0.96;
+    transform: translate(-50%, -102vh) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -132vh) scale(0.92);
+  }
+}
+
 @keyframes slowFloatEntireScreen {
   0% {
     opacity: 0;

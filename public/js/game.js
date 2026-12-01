@@ -2248,6 +2248,11 @@
         return;
       }
 
+      if (content === 'STICKER_CHAVO') {
+        triggerChavoCenterFloatAnimation();
+        return;
+      }
+
       // Caravana de 12 emojis que recorren lentamente toda la pantalla (de abajo hacia arriba, cubriendo todo el ancho)
       const count = 12;
       for (let i = 0; i < count; i++) {
@@ -2458,6 +2463,21 @@
         createSlowScreenEmoji(emoji, idx, loserEmojis.length);
       }, idx * 260);
     });
+  }
+
+  // Animación exclusiva de 1 solo sticker de El Chavo flotando en el centro de abajo hacia arriba
+  function triggerChavoCenterFloatAnimation() {
+    const existing = document.querySelector('.chavo-center-float');
+    if (existing && existing.parentNode) existing.parentNode.removeChild(existing);
+
+    const el = document.createElement('div');
+    el.className = 'chavo-center-float';
+    el.innerHTML = `<img src="/images/stickers/chavo.png?v=60.0" class="chavo-center-float-img" alt="El Chavo del 8: Es que no me tienen paciencia">`;
+    document.body.appendChild(el);
+
+    setTimeout(() => {
+      if (el.parentNode) el.parentNode.removeChild(el);
+    }, 7200);
   }
 
   function createSlowScreenEmoji(emoji, index, total) {
